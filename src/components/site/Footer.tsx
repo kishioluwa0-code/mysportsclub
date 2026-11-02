@@ -1,12 +1,43 @@
-import { Link } from "@tanstack/react-router";
-import { MapPin, Mail, MessageCircle } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LogIn, LogOut, MapPin, Mail, MessageCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 import logoAssetSrc from "@/assets/buruj-logo-full.jpeg";
 const logoAsset = { url: logoAssetSrc };
 import { SITE } from "@/lib/site";
 import { useSiteSettings, waLinkFor } from "@/lib/use-site-settings";
+import { supabase } from "@/integrations/supabase/client";
 
 export function Footer() {
   const s = useSiteSettings();
+  const navigate = useNavigate();
+  const [session, setSession] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (mounted) setSession(Boolean(data.session));
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(Boolean(next));
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handleAdminLink() {
+    if (session) {
+      await supabase.auth.signOut();
+      setSession(false);
+      await navigate({ to: "/" });
+      return;
+    }
+
+    await navigate({ to: "/auth", search: { redirect: "/dashboard", mode: "sign-in" } });
+  }
+
   const socials = [
     ["Facebook", s.facebook],
     ["Instagram", s.instagram],
@@ -14,6 +45,7 @@ export function Footer() {
     ["X", s.x_url],
     ["YouTube", s.youtube],
   ].filter(([, u]) => u) as [string, string][];
+
   return (
     <footer style={{ backgroundColor: s.footer_bg, color: s.footer_fg }}>
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4">
@@ -69,13 +101,14 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link
-                to="/auth"
-                search={{ redirect: "/dashboard", mode: "sign-in" }}
-                className="hover:text-gold"
+              <button
+                type="button"
+                onClick={() => void handleAdminLink()}
+                className="inline-flex items-center gap-2 text-left hover:text-gold"
               >
-                Staff admin login
-              </Link>
+                {session ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+                {session ? "Logout" : "Staff admin login"}
+              </button>
             </li>
           </ul>
         </div>
