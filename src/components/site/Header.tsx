@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import logoAssetSrc from "@/assets/buruj-logo-full.jpeg";
 const logoAsset = { url: logoAssetSrc };
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/site/ThemeToggle";
 import { useTrialSheet } from "./TrialForm";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +27,7 @@ export function Header() {
   const { open: openTrial } = useTrialSheet();
   const s = useSiteSettings();
   const navigate = useNavigate();
+
   useEffect(() => {
     let mounted = true;
     void supabase.auth.getSession().then(({ data }) => {
@@ -34,17 +36,20 @@ export function Header() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) =>
       setSession(Boolean(next)),
     );
+
     return () => {
       mounted = false;
       listener.subscription.unsubscribe();
     };
   }, []);
+
   async function signOut() {
     await supabase.auth.signOut();
     setSession(false);
     setOpen(false);
     await navigate({ to: "/" });
   }
+
   return (
     <header
       style={{ backgroundColor: s.header_bg, color: s.header_fg }}
@@ -58,6 +63,7 @@ export function Header() {
             className="h-12 w-auto shrink-0 rounded-md object-contain sm:h-14"
           />
         </Link>
+
         <nav className="hidden items-center gap-3 lg:flex">
           {NAV.map((n) => (
             <Link
@@ -70,12 +76,16 @@ export function Header() {
               {n.label}
             </Link>
           ))}
+
+          <ThemeToggle />
+
           <Button
             onClick={openTrial}
             className="bg-gold font-display font-bold uppercase text-gold-foreground hover:bg-gold/90"
           >
             Register
           </Button>
+
           {session ? (
             <>
               <Button asChild variant="ghost" className="text-current hover:bg-white/10">
@@ -99,15 +109,20 @@ export function Header() {
             </Button>
           )}
         </nav>
-        <button
-          className="rounded-md p-2 lg:hidden"
-          onClick={() => setOpen(!open)}
-          aria-label="Toggle menu"
-          aria-expanded={open}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
+
+        <div className="flex items-center gap-2 lg:hidden">
+          <ThemeToggle />
+          <button
+            className="rounded-md p-2"
+            onClick={() => setOpen(!open)}
+            aria-label="Toggle menu"
+            aria-expanded={open}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
       </div>
+
       {open && (
         <nav className="flex max-h-[calc(100vh-72px)] flex-col gap-1 overflow-y-auto border-t border-current/10 px-4 pb-4 lg:hidden">
           {NAV.map((n) => (
@@ -120,6 +135,12 @@ export function Header() {
               {n.label}
             </Link>
           ))}
+
+          <div className="mt-2 flex items-center justify-between rounded-md border border-current/10 px-3 py-2">
+            <span className="text-sm font-medium uppercase tracking-wide">Theme</span>
+            <ThemeToggle />
+          </div>
+
           <Button
             onClick={() => {
               setOpen(false);
@@ -129,6 +150,7 @@ export function Header() {
           >
             Register for trials
           </Button>
+
           {session ? (
             <>
               <Button
