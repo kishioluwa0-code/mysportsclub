@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Reveal, SectionHeading } from "@/components/site/Reveal";
 import { NewsList } from "@/components/site/NewsList";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
 import { galleryMediaQuery, newsQuery } from "@/lib/queries";
@@ -73,63 +72,160 @@ function Gallery() {
   const { data: managed } = useSuspenseQuery(galleryMediaQuery);
   const [cat, setCat] = useState("All");
   const [active, setActive] = useState<LightboxItem | null>(null);
+
   const media = (managed.length ? managed : FALLBACK) as LightboxItem[];
   const cats = useMemo(
     () => ["All", ...new Set(media.map((item) => item.caption || "Academy"))],
     [media],
   );
   const shown = media.filter((item) => cat === "All" || (item.caption || "Academy") === cat);
+
   const open = (item: LightboxItem) => setActive(item);
   const move = (direction: number) => {
     if (!active) return;
     const index = shown.findIndex((item) => item.id === active.id);
     setActive(shown[(index + direction + shown.length) % shown.length] || null);
   };
+
+  const heroImage = shown[0]?.media_url || training;
+
   return (
     <>
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading
-            eyebrow="Media"
-            title="Matchday & campus gallery"
-            intro="Staff-managed local images and videos, plus approved YouTube highlights. Select any item to open the lightbox."
-          />
-          <div className="flex flex-wrap gap-2">
-            {cats.map((c) => (
-              <button
-                key={c}
-                onClick={() => setCat(c)}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 font-display font-bold uppercase",
-                  cat === c ? "border-navy bg-navy text-navy-foreground" : "hover:border-gold",
+      <section className="bg-[#061b39] text-white">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+          <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#03162d] shadow-[0_30px_80px_rgba(5,18,38,0.45)]">
+            <div
+              className="absolute inset-0 bg-cover bg-center opacity-90"
+              style={{ backgroundImage: `url(${heroImage})` }}
+            />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(12,35,66,0.1),rgba(2,9,20,0.75)_58%,rgba(2,8,18,0.92))]" />
+            <div className="absolute right-[-12%] top-0 h-full w-[58%] -rotate-[12deg] bg-[linear-gradient(90deg,rgba(253,212,74,0.08),rgba(253,212,74,0.9)_35%,rgba(253,212,74,0.8)_100%)]" />
+
+            <div className="relative grid min-h-[440px] gap-8 px-6 py-8 md:grid-cols-[1.05fr_0.95fr] md:px-10 md:py-10">
+              <div className="flex max-w-xl flex-col justify-center">
+                <div className="mb-4 inline-flex w-fit items-center gap-3 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+                  <span className="h-px w-8 bg-gold" />
+                  Media
+                </div>
+
+                <h1 className="font-display text-5xl font-black uppercase leading-[0.95] tracking-[-0.04em] text-white sm:text-6xl lg:text-[5rem]">
+                  Matchday &amp;
+                  <span className="block">Campus Gallery</span>
+                </h1>
+
+                <p className="mt-6 max-w-md text-lg text-white/80">
+                  Staff managed local images and videos, plus approved YouTube highlights.
+                  Select any item to open the lightbox.
+                </p>
+
+                <a
+                  href="#gallery-grid"
+                  className="mt-8 inline-flex w-fit items-center justify-center rounded-lg border border-gold bg-gold px-5 py-3 font-display text-base font-black uppercase tracking-wide text-[#071b39] transition hover:brightness-95"
+                >
+                  Explore Gallery
+                  <span aria-hidden="true" className="ml-2 text-lg">→</span>
+                </a>
+              </div>
+
+              <div className="relative hidden items-end justify-end md:flex">
+                <div className="relative h-[360px] w-full max-w-[560px] overflow-hidden rounded-[26px] border border-white/20 bg-transparent shadow-2xl">
+                  <img
+                    src={heroImage}
+                    alt="Featured academy media"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#f4f6fb] py-14 text-[#0c1d38] sm:py-16">
+        <div id="gallery-grid" className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.28em] text-[#0b2148]">
+                <span className="h-px w-8 bg-[#0b2148]" />
+                Media
+              </div>
+              <h2 className="font-display text-4xl font-black uppercase tracking-[-0.04em] text-[#0b2148] sm:text-5xl">
+                Our Media Gallery
+              </h2>
+              <p className="mt-2 text-base text-slate-600">
+                Moments that inspire. Action that builds champions.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 rounded-full border border-slate-300 bg-white/70 p-2 shadow-sm">
+              {cats.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCat(c)}
+                  className={cn(
+                    "rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] transition",
+                    cat === c
+                      ? "bg-[#0b2148] text-white shadow-sm"
+                      : "bg-transparent text-slate-700 hover:bg-slate-100",
+                  )}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-8 grid gap-6 sm:grid-cols-2">
+            {shown.map((item, i) => (
+              <div key={item.id} className="group relative overflow-hidden rounded-[20px]">
+                <div className="aspect-[1.65] overflow-hidden rounded-[20px] ring-1 ring-black/5">
+                  <MediaThumb item={item} onClick={() => open(item)} />
+                </div>
+                {i === 0 && (
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#08203f]/25 to-transparent" />
                 )}
-              >
-                {c}
-              </button>
+              </div>
             ))}
           </div>
+
+          {!shown.length && (
+            <p className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
+              No media has been published yet.
+            </p>
+          )}
         </div>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2">
-          {shown.map((item, i) => (
-            <Reveal key={item.id} delay={i * 80}>
-              <div className="aspect-video">
-                <MediaThumb item={item} onClick={() => open(item)} />
-              </div>
-            </Reveal>
-          ))}
-        </div>
-        {!shown.length && (
-          <p className="mt-10 text-muted-foreground">No media has been published yet.</p>
-        )}
       </section>
-      <section className="bg-secondary py-20">
+
+      <section className="bg-[#dfeefa] py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <SectionHeading eyebrow="Updates" title="Recent news" />
-          <div className="mt-10">
-            <NewsList news={news} />
+          <div className="mb-8 flex items-end justify-between gap-4">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.28em] text-[#0b2148]">
+                <span className="h-px w-8 bg-[#0b2148]" />
+                Latest updates
+              </div>
+              <h2 className="font-display text-4xl font-black uppercase tracking-[-0.04em] text-[#0b2148] sm:text-5xl">
+                Recent News
+              </h2>
+              <p className="mt-2 text-base text-slate-600">
+                Stay informed with the latest news and updates from Buruj Sports Academy.
+              </p>
+            </div>
+
+            <a
+              href="/news"
+              className="hidden items-center gap-2 font-display text-lg font-bold uppercase tracking-[0.12em] text-[#0b2148] transition hover:text-[#0d2e66] md:inline-flex"
+            >
+              View All News
+              <span aria-hidden="true">→</span>
+            </a>
           </div>
+
+          <NewsList news={news} />
         </div>
       </section>
+
       <MediaLightbox
         item={active}
         onClose={() => setActive(null)}
