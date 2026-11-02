@@ -94,7 +94,7 @@ export function Header() {
               <Button
                 variant="outline"
                 onClick={() => void signOut()}
-                className="border-current/30 text-current hover:bg-white/10"
+                className="border-white/30 bg-white/10 text-white hover:bg-white/20"
               >
                 <LogOut className="h-4 w-4" />
                 Logout
@@ -156,7 +156,7 @@ export function Header() {
               <Button
                 asChild
                 variant="outline"
-                className="mt-2 justify-start border-current/30 text-current"
+                className="mt-2 justify-start border-white/30 bg-white/10 text-white hover:bg-white/20"
               >
                 <Link to="/dashboard" onClick={() => setOpen(false)}>
                   Dashboard
@@ -165,7 +165,7 @@ export function Header() {
               <Button
                 variant="outline"
                 onClick={() => void signOut()}
-                className="justify-start border-current/30 text-current"
+                className="justify-start border-white/30 bg-white/10 text-white hover:bg-white/20"
               >
                 <LogOut className="h-4 w-4" />
                 Logout
