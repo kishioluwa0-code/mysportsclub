@@ -41,7 +41,6 @@ export const Route = createFileRoute("/about")({
 });
 
 const NAVY = "#071d3b";
-const GOLD = "#ffc629";
 
 function fallbackImage(section: AboutSection) {
   switch (section.section_key) {
@@ -64,9 +63,9 @@ function About() {
   });
 
   return (
-    <main className="bg-white text-[#0b2142]">
-      {data.map((section, index) => (
-        <Reveal key={section.id} delay={index === 0 ? 0 : 50}>
+    <main className="about-page bg-white text-[#0b2142]">
+      {data.map((section) => (
+        <Reveal key={section.id}>
           <AboutSectionView section={section} />
         </Reveal>
       ))}
@@ -101,7 +100,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
           <img
             src={image}
             alt={section.image_alt || "Buruj Sports Academy campus"}
-            className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+            className="about-hero-image absolute inset-0 -z-20 h-full w-full object-cover object-center"
           />
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#03152e]/90 via-[#061a36]/60 to-[#061a36]/5" />
@@ -219,7 +218,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
               return (
                 <article
                   key={person.initials}
-                  className="flex min-h-[132px] items-center gap-4 rounded-2xl border border-white bg-white/90 p-3 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  className="about-card-motion flex min-h-[132px] items-center gap-4 rounded-2xl border border-white bg-white/90 p-3 shadow-sm"
                 >
                   <div
                     aria-hidden="true"
@@ -265,7 +264,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
             {values.map(({ icon: Icon, title, text }) => (
               <article
                 key={title}
-                className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_5px_18px_rgba(7,29,59,0.06)] transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                className="about-card-motion flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_5px_18px_rgba(7,29,59,0.06)]"
               >
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#071d3b] text-gold">
                   <Icon className="h-7 w-7" />
@@ -312,7 +311,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
             {tiles.map(({ icon: Icon, title, image: tileImage }) => (
               <article
                 key={title}
-                className="group relative aspect-[1.15] overflow-hidden rounded-xl border border-white/15 bg-white/5 sm:aspect-[0.9]"
+                className="about-card-motion group relative aspect-[1.15] overflow-hidden rounded-xl border border-white/15 bg-white/5 sm:aspect-[0.9]"
               >
                 <img
                   src={tileImage}
