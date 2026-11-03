@@ -19,6 +19,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as AuthenticatedApplicationsRouteImport } from './routes/_authenticated/applications'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated/content'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedManageProgrammesRouteImport } from './routes/_authenticated/manage-programmes'
@@ -82,6 +83,12 @@ const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   path: '/privacy-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedApplicationsRoute =
+  AuthenticatedApplicationsRouteImport.update({
+    id: '/applications',
+    path: '/applications',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
   id: '/content',
   path: '/content',
@@ -160,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/portal': typeof PortalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/applications': typeof AuthenticatedApplicationsRoute
   '/content': typeof AuthenticatedContentRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/manage-programmes': typeof AuthenticatedManageProgrammesRoute
@@ -184,6 +192,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/portal': typeof PortalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/applications': typeof AuthenticatedApplicationsRoute
   '/content': typeof AuthenticatedContentRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/manage-programmes': typeof AuthenticatedManageProgrammesRoute
@@ -210,6 +219,7 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/portal': typeof PortalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/_authenticated/applications': typeof AuthenticatedApplicationsRoute
   '/_authenticated/content': typeof AuthenticatedContentRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/manage-programmes': typeof AuthenticatedManageProgrammesRoute
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/portal'
     | '/privacy-policy'
+    | '/applications'
     | '/content'
     | '/dashboard'
     | '/manage-programmes'
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/portal'
     | '/privacy-policy'
+    | '/applications'
     | '/content'
     | '/dashboard'
     | '/manage-programmes'
@@ -285,6 +297,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/portal'
     | '/privacy-policy'
+    | '/_authenticated/applications'
     | '/_authenticated/content'
     | '/_authenticated/dashboard'
     | '/_authenticated/manage-programmes'
@@ -391,6 +404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/applications': {
+      id: '/_authenticated/applications'
+      path: '/applications'
+      fullPath: '/applications'
+      preLoaderRoute: typeof AuthenticatedApplicationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/content': {
       id: '/_authenticated/content'
       path: '/content'
@@ -486,6 +506,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedApplicationsRoute: typeof AuthenticatedApplicationsRoute
   AuthenticatedContentRoute: typeof AuthenticatedContentRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedManageProgrammesRoute: typeof AuthenticatedManageProgrammesRoute
@@ -496,6 +517,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedApplicationsRoute: AuthenticatedApplicationsRoute,
   AuthenticatedContentRoute: AuthenticatedContentRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedManageProgrammesRoute: AuthenticatedManageProgrammesRoute,

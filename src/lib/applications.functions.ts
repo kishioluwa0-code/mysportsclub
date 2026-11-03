@@ -338,7 +338,7 @@ export const decideAccessRequest = createServerFn({ method: "POST" })
 
 const PROGRESS = ["submitted", "under_review", "shortlisted", "accepted"] as const;
 
-/** Parent portal: only emails an admin has approved (status "sent") can see their applications. */
+/** Parent portal: account-linked applications are available immediately; legacy access requests remain supported. */
 export const getMyPortal = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -346,21 +346,32 @@ export const getMyPortal = createServerFn({ method: "GET" })
     const email = String((context.claims as { email?: string }).email ?? "").toLowerCase();
     if (!email) throw new Error("No email on account");
     const db = await admin();
-    const { data: approved } = await db
-      .from("parent_access_requests")
-      .select("reference_number")
-      .eq("email", email)
-      .eq("status", "sent");
-    const refs = (approved ?? []).map((r) => r.reference_number);
-    if (refs.length === 0) return { approved: false, email, applications: [] };
-    const { data: apps } = await db
+    const applicationFields =
+      "id, reference_number, programme, player_name, status, status_changed_at, created_at, guardian_name, guardian_phone, guardian_email, address, date_of_birth, medical_notes, consent";
+    const { data: linked } = await db
       .from("applications")
-      .select(
-        "id, reference_number, programme, player_name, status, status_changed_at, created_at, guardian_name, guardian_phone, guardian_email, address, date_of_birth, medical_notes, consent",
-      )
-      .in("reference_number", refs)
-      .ilike("guardian_email", email);
-    const ids = (apps ?? []).map((a) => a.id);
+      .select(applicationFields)
+      .eq("parent_user_id", context.userId)
+      .order("created_at", { ascending: false });
+    let apps = linked ?? [];
+    if (apps.length === 0) {
+      const { data: approved } = await db
+        .from("parent_access_requests")
+        .select("reference_number")
+        .eq("email", email)
+        .eq("status", "sent");
+      const refs = (approved ?? []).map((r) => r.reference_number);
+      if (refs.length) {
+        const { data: legacy } = await db
+          .from("applications")
+          .select(applicationFields)
+          .in("reference_number", refs)
+          .ilike("guardian_email", email);
+        apps = legacy ?? [];
+      }
+    }
+    if (apps.length === 0) return { approved: false, email, applications: [] };
+    const ids = apps.map((a) => a.id);
     const { data: docs } = ids.length
       ? await db
           .from("application_documents")
@@ -405,18 +416,14 @@ export const updateMyContact = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: app } = await db
       .from("applications")
-      .select("id, reference_number, guardian_email")
+      .select("id, reference_number, guardian_email, parent_user_id")
       .eq("id", data.applicationId)
       .maybeSingle();
-    if (!app || app.guardian_email?.toLowerCase() !== email)
+    if (
+      !app ||
+      (app.parent_user_id !== context.userId && app.guardian_email?.toLowerCase() !== email)
+    )
       throw new Error("Not your application");
-    const { count } = await db
-      .from("parent_access_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("email", email)
-      .eq("reference_number", app.reference_number)
-      .eq("status", "sent");
-    if (!count) throw new Error("Access not approved");
     const { error } = await db
       .from("applications")
       .update({ guardian_phone: data.guardian_phone, address: data.address || null })
@@ -523,6 +530,7 @@ export const submitApplication = createServerFn({ method: "POST" })
         guardian_relationship: z.string().max(40).nullable(),
         guardian_phone: z.string().trim().min(7).max(30),
         guardian_email: z.string().trim().toLowerCase().email().max(255).nullable(),
+        parent_user_id: z.string().uuid().nullable(),
         address: z.string().max(300).nullable(),
         medical_notes: z.string().max(1000).nullable(),
         motivation: z.string().max(1500).nullable(),
@@ -537,6 +545,15 @@ export const submitApplication = createServerFn({ method: "POST" })
       : `phone:${data.guardian_phone.replace(/\D/g, "")}`;
     await enforcePublicIntakeRateLimit("application", identifier, 5, 3600);
     const db = await admin();
+    if (data.parent_user_id) {
+      const { data: parent, error: parentError } = await db.auth.admin.getUserById(
+        data.parent_user_id,
+      );
+      const accountEmail = parent.user?.email?.toLowerCase();
+      if (parentError || !accountEmail || accountEmail !== data.guardian_email?.toLowerCase()) {
+        throw new Error("Parent account email must match the guardian email");
+      }
+    }
     const { data: prog } = await db
       .from("programmes")
       .select("name")

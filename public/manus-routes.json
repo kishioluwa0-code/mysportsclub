@@ -16,6 +16,7 @@
     { "path": "/programmes/:slug", "title": "Programme" },
     { "path": "/auth", "title": "Sign In" },
     { "path": "/dashboard", "title": "Admin Dashboard" },
+    { "path": "/applications", "title": "Applications" },
     { "path": "/content", "title": "Content Manager" },
     { "path": "/manage-programmes", "title": "Programme Manager" },
     { "path": "/page-settings", "title": "Page Settings" },

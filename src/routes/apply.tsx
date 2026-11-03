@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/apply")({
   validateSearch: (s: Record<string, unknown>): { programme?: string } =>
@@ -76,6 +77,11 @@ function Apply() {
     null,
   );
   const [hydrated, setHydrated] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [accountUserId, setAccountUserId] = useState<string | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
   const reference = submitted?.reference_number ?? null;
   const set =
     (k: string) =>
@@ -90,6 +96,18 @@ function Apply() {
       /* ignore */
     }
     setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      const user = sessionData.session?.user;
+      if (!user) return;
+      const email = user.email ?? "";
+      setAccountUserId(user.id);
+      setAccountEmail(email);
+      setAccountReady(true);
+      setData((current) => ({ ...current, guardian_email: email }));
+    });
   }, []);
 
   useEffect(() => {
@@ -128,12 +146,49 @@ function Apply() {
   }
 
   function next() {
+    if (step === 0 && !accountReady) {
+      toast.error("Create or sign in to your parent account before continuing");
+      return;
+    }
     const r = stepSchemas[step]!.safeParse(data);
     if (!r.success) {
       toast.error(r.error.issues[0]?.message ?? "Check this step");
       return;
     }
     setStep(step + 1);
+  }
+
+  async function createParentAccount() {
+    const email = accountEmail.trim().toLowerCase();
+    if (!email || accountPassword.length < 8) {
+      toast.error("Enter an email and a password of at least 8 characters");
+      return;
+    }
+    setAccountBusy(true);
+    try {
+      let result = await supabase.auth.signUp({
+        email,
+        password: accountPassword,
+        options: { emailRedirectTo: `${window.location.origin}/portal` },
+      });
+      if (result.error?.message.toLowerCase().includes("already registered")) {
+        result = await supabase.auth.signInWithPassword({ email, password: accountPassword });
+      }
+      if (result.error || !result.data.user)
+        throw result.error ?? new Error("Account setup failed");
+      setAccountUserId(result.data.user.id);
+      setAccountReady(true);
+      setData((current) => ({ ...current, guardian_email: email }));
+      toast.success(
+        result.data.session
+          ? "Parent account ready — continue your application"
+          : "Account created. Check your email to confirm it, then continue the application",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not create your account");
+    } finally {
+      setAccountBusy(false);
+    }
   }
 
   async function submit() {
@@ -157,6 +212,7 @@ function Apply() {
           guardian_relationship: n("guardian_relationship"),
           guardian_phone: data["guardian_phone"]!.trim(),
           guardian_email: n("guardian_email"),
+          parent_user_id: accountUserId,
           address: n("address"),
           medical_notes: n("medical_notes"),
           motivation: n("motivation"),
@@ -299,30 +355,89 @@ function Apply() {
               </h2>
 
               {step === 0 && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {(programmes.data ?? [])
-                    .map((pr) => ({
-                      v: pr.name,
-                      b: [pr.age_range, pr.tagline].filter(Boolean).join(" · "),
-                    }))
-                    .map((p) => (
-                      <button
-                        type="button"
-                        key={p.v}
-                        onClick={() => setData({ ...data, programme: p.v })}
-                        className={cn(
-                          "rounded-lg border-2 p-5 text-left transition-all",
-                          data["programme"] === p.v
-                            ? "border-gold bg-gold/10"
-                            : "border-border hover:border-primary",
-                        )}
-                      >
-                        <span className="font-display text-2xl font-bold uppercase text-navy">
-                          {p.v}
+                <div className="space-y-8">
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-display text-sm font-bold uppercase tracking-widest text-primary">
+                          Parent account
+                        </p>
+                        <h3 className="mt-1 text-xl font-bold text-navy">
+                          Save your application and access the parent portal
+                        </h3>
+                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                          Create an account now so you can return from any device, upload documents,
+                          and follow every child application in one secure place.
+                        </p>
+                      </div>
+                      {accountReady ? (
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                          Account ready
                         </span>
-                        <p className="mt-1 text-sm text-muted-foreground">{p.b}</p>
-                      </button>
-                    ))}
+                      ) : null}
+                    </div>
+                    {!accountReady ? (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="account-email">Email address *</Label>
+                          <Input
+                            id="account-email"
+                            type="email"
+                            autoComplete="email"
+                            value={accountEmail}
+                            onChange={(event) => setAccountEmail(event.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="account-password">Password *</Label>
+                          <Input
+                            id="account-password"
+                            type="password"
+                            autoComplete="new-password"
+                            minLength={8}
+                            value={accountPassword}
+                            onChange={(event) => setAccountPassword(event.target.value)}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={() => void createParentAccount()}
+                          disabled={accountBusy}
+                        >
+                          {accountBusy ? "Setting up…" : "Create / sign in"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        Signed in as <b>{accountEmail}</b>. Choose a programme to continue.
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(programmes.data ?? [])
+                      .map((pr) => ({
+                        v: pr.name,
+                        b: [pr.age_range, pr.tagline].filter(Boolean).join(" · "),
+                      }))
+                      .map((p) => (
+                        <button
+                          type="button"
+                          key={p.v}
+                          onClick={() => setData({ ...data, programme: p.v })}
+                          className={cn(
+                            "rounded-lg border-2 p-5 text-left transition-all",
+                            data["programme"] === p.v
+                              ? "border-gold bg-gold/10"
+                              : "border-border hover:border-primary",
+                          )}
+                        >
+                          <span className="font-display text-2xl font-bold uppercase text-navy">
+                            {p.v}
+                          </span>
+                          <p className="mt-1 text-sm text-muted-foreground">{p.b}</p>
+                        </button>
+                      ))}
+                  </div>
                 </div>
               )}
               {step === 1 && (

@@ -279,6 +279,7 @@ export type Database = {
           id: string
           medical_notes: string | null
           motivation: string | null
+          parent_user_id: string | null
           player_name: string
           position: string | null
           programme: string
@@ -307,6 +308,7 @@ export type Database = {
           id?: string
           medical_notes?: string | null
           motivation?: string | null
+          parent_user_id?: string | null
           player_name: string
           position?: string | null
           programme: string
@@ -335,6 +337,7 @@ export type Database = {
           id?: string
           medical_notes?: string | null
           motivation?: string | null
+          parent_user_id?: string | null
           player_name?: string
           position?: string | null
           programme?: string

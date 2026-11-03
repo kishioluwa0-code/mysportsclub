@@ -109,3 +109,76 @@ export const updateApplicationReview = createServerFn({ method: "POST" })
       notificationPending: current.status !== data.status && Boolean(current.guardian_email),
     };
   });
+
+const applicationFields =
+  "id, reference_number, programme, player_name, date_of_birth, gender, position, current_school, current_class, guardian_name, guardian_relationship, guardian_phone, guardian_email, address, medical_notes, motivation, consent, status, status_changed_at, admin_notes, reviewer_id, parent_user_id, ai_assessment, ai_assessed_at, created_at, updated_at";
+
+export const listApplications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await getRole(context);
+    const { data, error } = await context.supabase
+      .from("applications")
+      .select(applicationFields)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error("Could not load applications");
+    return data ?? [];
+  });
+
+export const getApplication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ applicationId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await getRole(context);
+    const { data: application, error } = await context.supabase
+      .from("applications")
+      .select(applicationFields)
+      .eq("id", data.applicationId)
+      .single();
+    if (error || !application) throw new Error("Application not found");
+    return application;
+  });
+
+export const updateApplication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        applicationId: z.string().uuid(),
+        programme: z.string().trim().min(2).max(120),
+        player_name: z.string().trim().min(2).max(120),
+        date_of_birth: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable(),
+        gender: z.string().max(20).nullable(),
+        position: z.string().max(60).nullable(),
+        current_school: z.string().max(150).nullable(),
+        current_class: z.string().max(40).nullable(),
+        guardian_name: z.string().trim().min(2).max(120),
+        guardian_relationship: z.string().max(40).nullable(),
+        guardian_phone: z.string().trim().min(7).max(30),
+        guardian_email: z.string().trim().toLowerCase().email().max(255).nullable(),
+        address: z.string().max(300).nullable(),
+        medical_notes: z.string().max(1000).nullable(),
+        motivation: z.string().max(1500).nullable(),
+        status: statusSchema,
+        reviewer_id: z.string().uuid().nullable(),
+        admin_notes: z.string().trim().max(3000),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const role = await getRole(context);
+    if (role !== "admin" && role !== "owner") throw httpError(403, "Admin access required");
+    const { applicationId, ...patch } = data;
+    const { data: application, error } = await context.supabase
+      .from("applications")
+      .update({ ...patch, admin_notes: patch.admin_notes || null })
+      .eq("id", applicationId)
+      .select(applicationFields)
+      .single();
+    if (error || !application) throw new Error("Could not save application");
+    return application;
+  });
