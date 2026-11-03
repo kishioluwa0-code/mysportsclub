@@ -43,7 +43,7 @@ async function findApplication(applicationId: string, reference: string) {
 
 /** A family can upload documents immediately after submitting using the reference and id. */
 export const requestApplicationUpload = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ applicationId: z.string().uuid(), reference: z.string().min(8).max(40), documentType: docType, filename: z.string().trim().min(1).max(180), mimeType: z.string().max(120), size: z.number().int().positive().max(20971520) }).parse(d))
+  .inputValidator((d) => z.object({ applicationId: z.string().uuid(), reference: z.string().min(8).max(40), documentType: docType, filename: z.string().trim().min(1).max(180), mimeType: z.string().trim().max(200), size: z.number().int().min(1).max(20 * 1024 * 1024) }).parse(d))
   .handler(async ({ data }) => {
     if (!ALLOWED.includes(data.mimeType)) throw new Error("Upload a PDF or photo (JPG, PNG, WEBP)");
     const db = await findApplication(data.applicationId, data.reference);
@@ -53,7 +53,7 @@ export const requestApplicationUpload = createServerFn({ method: "POST" })
     const path = `${data.applicationId}/${crypto.randomUUID()}-${safe}`;
     const { data: signed, error } = await db.storage.from("application-documents").createSignedUploadUrl(path);
     if (error || !signed) throw new Error("Could not prepare upload");
-    const { error: ticketError } = await db.from("application_upload_tickets").insert({ application_id: data.applicationId, document_type: data.documentType, storage_path: path, original_filename: data.filename, expected_mime_type: data.mimeType, expected_size: data.size });
+    const { error: ticketError } = await db.from("application_upload_tickets").insert({ application_id: data.applicationId, document_type: data.documentType, storage_path: path, original_filename: data.filename, expected_mime_type: data.mimeType, expected_size: data.size, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), status: "pending" });
     if (ticketError) throw new Error("Could not prepare upload");
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: expired } = await db.from("application_upload_tickets").select("id").lt("expires_at", cutoff).limit(100);
@@ -62,19 +62,19 @@ export const requestApplicationUpload = createServerFn({ method: "POST" })
   });
 
 export const completeApplicationUpload = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ applicationId: z.string().uuid(), reference: z.string().min(8).max(40), path: z.string().max(400), documentType: docType, filename: z.string().max(180), mimeType: z.string().max(120), size: z.number().int().positive() }).parse(d))
+  .inputValidator((d) => z.object({ applicationId: z.string().uuid(), reference: z.string().min(8).max(40), path: z.string().max(400), documentType: docType, filename: z.string().max(180), mimeType: z.string().max(200), size: z.number().int().min(1).max(20 * 1024 * 1024) }).parse(d))
   .handler(async ({ data }) => {
     if (!data.path.startsWith(`${data.applicationId}/`)) throw new Error("Invalid upload");
     const db = await findApplication(data.applicationId, data.reference);
-    const { data: ticket, error: ticketError } = await db.from("application_upload_tickets").select("*").eq("application_id", data.applicationId).eq("storage_path", data.path).eq("status", "pending").gt("expires_at", new Date().toISOString()).maybeSingle();
+    const { data: ticket, error: ticketError } = await db.from("application_upload_tickets").select("*").eq("application_id", data.applicationId).eq("storage_path", data.path).eq("status", "pending").maybeSingle();
     if (ticketError || !ticket) throw new Error("Upload expired or was not requested");
-    if (ticket.document_type !== data.documentType || ticket.original_filename !== data.filename || ticket.expected_mime_type !== data.mimeType || Number(ticket.expected_size) !== data.size) throw new Error("Uploaded file does not match its request");
+    if (ticket.document_type !== data.documentType || ticket.original_filename !== data.filename || ticket.expected_mime_type !== data.mimeType || Number(ticket.expected_size) !== data.size) throw new Error("Upload parameters do not match the original request");
     const storage = db.storage.from("application-documents");
     const { data: objectInfo, error: infoError } = await storage.info(data.path);
     if (infoError || !objectInfo) throw new Error("Uploaded file could not be verified");
     const actualSize = Number(objectInfo.size ?? objectInfo.metadata?.size);
     const actualMime = objectInfo.contentType ?? objectInfo.metadata?.mimetype;
-    if (!Number.isSafeInteger(actualSize) || actualSize !== Number(ticket.expected_size) || actualSize > 20971520 || actualMime !== ticket.expected_mime_type) throw new Error("Uploaded file does not match the requested size or type");
+    if (!Number.isSafeInteger(actualSize) || actualSize !== Number(ticket.expected_size) || actualSize > 20971520 || actualMime !== ticket.expected_mime_type) throw new Error("Uploaded file is not the expected document type or size");
     const { data: signed, error: signedError } = await storage.createSignedUrl(data.path, 60);
     if (signedError || !signed) throw new Error("Uploaded file could not be verified");
     const response = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-4095" } });
@@ -83,7 +83,7 @@ export const completeApplicationUpload = createServerFn({ method: "POST" })
     const { value: prefix } = await reader.read();
     await reader.cancel();
     if (!prefix || sniffDocumentMime(prefix) !== ticket.expected_mime_type) throw new Error("Uploaded file contents do not match the declared type");
-    const { error } = await db.from("application_documents").upsert({ application_id: data.applicationId, document_type: ticket.document_type, storage_path: data.path, original_filename: ticket.original_filename, mime_type: ticket.expected_mime_type, size_bytes: Number(ticket.expected_size) }, { onConflict: "storage_path" });
+    const { error } = await db.from("application_documents").upsert({ application_id: data.applicationId, document_type: ticket.document_type, storage_path: data.path, original_filename: ticket.original_filename, size_bytes: actualSize, created_at: new Date().toISOString() }, { onConflict: "application_id, document_type" });
     if (error) throw new Error("Could not save document");
     const { data: completed, error: completeError } = await db.from("application_upload_tickets").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", ticket.id).eq("status", "pending").select("id").maybeSingle();
     if (completeError) throw new Error("Document saved, but upload confirmation could not be finalized");
@@ -148,7 +148,7 @@ export const decideAccessRequest = createServerFn({ method: "POST" })
     const { data: updated, error: updateError } = await context.supabase.from("parent_access_requests").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", data.id).select("id").maybeSingle();
     if (updateError || !updated) throw new Error("The sign-in link was sent, but the request status could not be saved. Verify the request before retrying.");
     return { ok: true };
-n  });
+  });
 
 const PROGRESS = ["submitted", "under_review", "shortlisted", "accepted"] as const;
 export const getMyPortal = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -174,7 +174,7 @@ export const getMyPortal = createServerFn({ method: "GET" }).middleware([require
     if (!a.date_of_birth) outstanding.push("Player's date of birth");
     if (!a.address) outstanding.push("Home address");
     return { ...a, documents: mine, outstanding, step: Math.max(0, PROGRESS.indexOf(a.status as never)) };
-n  }) };
+  }) };
 });
 
 export const updateMyContact = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -210,12 +210,12 @@ export const reviewApplicationCompleteness = createServerFn({ method: "POST" }).
     const { data: isStaff, error: roleError } = await context.supabase.rpc("is_staff", { _user_id: context.userId });
     if (roleError) throw new Error("Could not verify staff access");
     if (!isStaff) throw httpError(403, "Staff access required");
-    const { data: app, error: appError } = await context.supabase.from("applications").select("id, programme, player_name, date_of_birth, guardian_phone, guardian_email, address, motivation, consent").eq("id", data.applicationId).maybeSingle();
+    const { data: app, error: appError } = await context.supabase.from("applications").select("id, programme, player_name, date_of_birth, guardian_phone, guardian_email, address, motivation, consent").eq("id", data.applicationId).single();
     if (appError) throw new Error("Could not load application details");
     if (!app) throw httpError(404, "Application not found");
     const { data: docs, error: documentsError } = await context.supabase.from("application_documents").select("document_type").eq("application_id", app.id);
     if (documentsError) throw new Error("Could not load uploaded document types");
-    const result = buildApplicationCompletenessReview({ programme: app.programme, player_name: app.player_name, date_of_birth: app.date_of_birth, guardian_phone: app.guardian_phone, guardian_email: app.guardian_email, address: app.address, motivation: app.motivation, consent: app.consent, uploadedDocumentTypes: (docs ?? []).map((document) => document.document_type as DocType) });
+    const result = buildApplicationCompletenessReview({ programme: app.programme, player_name: app.player_name, date_of_birth: app.date_of_birth, guardian_phone: app.guardian_phone, guardian_email: app.guardian_email, address: app.address, motivation: app.motivation, consent: app.consent, uploaded: docs ?? [] });
     const assessed_at = new Date().toISOString();
     const db = await admin();
     const { error: saveError } = await db.from("applications").update({ ai_assessment: result as Json, ai_assessed_at: assessed_at }).eq("id", app.id);
