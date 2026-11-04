@@ -120,8 +120,55 @@
 
 .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
 .reveal.is-visible { opacity: 1; transform: none; }
+
+/* Shared, staggered entrance and hover motion for every About page section/container. */
+.about-page .reveal > section .mx-auto > *,
+.about-page .reveal > section .about-card-motion,
+.about-page .reveal > section figure,
+.about-page .reveal > section .about-hero-image {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 650ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 300ms ease;
+}
+.about-page .reveal.is-visible > section .mx-auto > *,
+.about-page .reveal.is-visible > section .about-card-motion,
+.about-page .reveal.is-visible > section figure,
+.about-page .reveal.is-visible > section .about-hero-image {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.about-page .reveal > section .mx-auto > *:nth-child(2) { transition-delay: 80ms; }
+.about-page .reveal > section .mx-auto > *:nth-child(3) { transition-delay: 150ms; }
+.about-page .reveal > section .mx-auto > *:nth-child(4) { transition-delay: 220ms; }
+.about-page .reveal > section .about-card-motion:nth-child(2) { transition-delay: 90ms; }
+.about-page .reveal > section .about-card-motion:nth-child(3) { transition-delay: 180ms; }
+.about-page .about-card-motion:hover {
+  transform: translate3d(0, -5px, 0) !important;
+  box-shadow: 0 14px 30px rgb(7 29 59 / 12%);
+}
+.about-page .about-card-motion img { transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.about-page .about-card-motion:hover img { transform: scale(1.045); }
+.about-page a, .about-page button { transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 250ms ease, transform 250ms ease; }
+
+.reveal.is-visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .reveal { opacity: 1; transform: none; transition: none; }
+  html { scroll-behavior: auto; }
+  .reveal,
+  .about-page .reveal > section .mx-auto > *,
+  .about-page .reveal > section .about-card-motion,
+  .about-page .reveal > section figure,
+  .about-page .reveal > section .about-hero-image,
+  .about-page .about-card-motion img,
+  .about-page a,
+  .about-page button {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
