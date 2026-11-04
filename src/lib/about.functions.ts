@@ -213,10 +213,19 @@ export const saveAboutSectionMedia = createServerFn({ method: "POST" })
     await requireAdmin(context);
     const { id, ...row } = data;
     const result = id
-      ? await (context.supabase as any).from("about_section_media").update(row).eq("id", id)
-      : await (context.supabase as any).from("about_section_media").insert(row);
+      ? await (context.supabase as any)
+          .from("about_section_media")
+          .update(row)
+          .eq("id", id)
+          .select("id")
+          .maybeSingle()
+      : await (context.supabase as any)
+          .from("about_section_media")
+          .insert(row)
+          .select("id")
+          .single();
     if (result.error) throw new Error(result.error.message || "Could not save About image");
-    return { ok: true };
+    return { ok: true, id: result.data?.id ?? id };
   });
 
 export const deleteAboutSectionMedia = createServerFn({ method: "POST" })

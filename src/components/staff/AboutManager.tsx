@@ -161,7 +161,7 @@ function AboutEditor({
           .from(r.bucket)
           .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
         if (error) throw error;
-        await saveAboutSectionMedia({
+        const saved = await saveAboutSectionMedia({
           data: {
             section_id: s.id,
             sort: current.length + added.length,
@@ -171,7 +171,7 @@ function AboutEditor({
           },
         });
         added.push({
-          id: `local-${r.path}`,
+          id: saved.id ?? `local-${r.path}`,
           section_id: s.id,
           sort: current.length + added.length,
           storage_path: r.path,
