@@ -91,6 +91,7 @@ export function MediaLibrary({
     setBusy(true);
     try {
       const uploaded: Draft[] = [];
+      const selectedCategory = drafts[0]?.category ?? categoriesWithFallback[0]?.name ?? "Academy";
       for (const file of selected) {
         const r = await requestCmsUpload({
           data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
@@ -100,7 +101,7 @@ export function MediaLibrary({
           .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
         if (error) throw error;
         uploaded.push({
-          ...blank(categoriesWithFallback[0]?.name ?? "Academy"),
+          ...blank(selectedCategory),
           title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
           kind: file.type.startsWith("video/") ? "video" : "image",
           storage_path: r.path,
@@ -192,31 +193,9 @@ export function MediaLibrary({
             hero media is managed separately and never replaces category gallery items.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" disabled={busy}>
-            <label className="cursor-pointer">
-              <Upload /> Add multiple local files
-              <input
-                type="file"
-                accept="image/*,video/*"
-                multiple
-                className="hidden"
-                onChange={(event) => {
-                  const files = event.target.files;
-                  event.currentTarget.value = "";
-                  if (files) void uploadFiles(files);
-                }}
-              />
-            </label>
-          </Button>
-          <Button
-            onClick={() =>
-              setDrafts((current) => [...current, blank(categoriesWithFallback[0]?.name)])
-            }
-          >
-            <Plus /> Add YouTube item
-          </Button>
-        </div>
+        <Button onClick={() => setDrafts((current) => (current.length ? current : [blank()]))}>
+          <Plus /> Add new gallery items
+        </Button>
       </div>
 
       {drafts.length > 0 && (
@@ -231,6 +210,74 @@ export function MediaLibrary({
             <Button variant="ghost" size="sm" onClick={() => setDrafts([])}>
               <X /> Clear selection
             </Button>
+          </div>
+          <div className="mb-4 rounded-lg border bg-muted/20 p-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[220px] flex-1">
+                <Label>Category for new items</Label>
+                <select
+                  className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  value={drafts[0]?.category ?? categoriesWithFallback[0]?.name}
+                  onChange={(event) =>
+                    setDrafts((current) =>
+                      current.map((draft) => ({ ...draft, category: event.target.value })),
+                    )
+                  }
+                >
+                  {categoriesWithFallback.map((category) => (
+                    <option key={category.name} value={category.name}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button asChild variant="outline" disabled={busy}>
+                <label className="cursor-pointer">
+                  <Upload /> Add multiple images/videos
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => {
+                      const files = event.target.files;
+                      event.currentTarget.value = "";
+                      if (files) void uploadFiles(files);
+                    }}
+                  />
+                </label>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  setDrafts((current) => [
+                    ...current,
+                    blank(current[0]?.category ?? categoriesWithFallback[0]?.name),
+                  ])
+                }
+              >
+                <Plus /> Add YouTube item
+              </Button>
+            </div>
+            <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
+              <div className="min-w-[220px] flex-1">
+                <Label>Create a new category</Label>
+                <Input
+                  className="mt-1"
+                  value={newCategory}
+                  onChange={(event) => setNewCategory(event.target.value)}
+                  placeholder="e.g. Tournaments"
+                />
+              </div>
+              <Button type="button" variant="secondary" onClick={() => void createCategory()}>
+                <Plus /> Create and select category
+              </Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Choose an existing category to append to it, or create a new category before adding
+              files. New files are added as new gallery cards.
+            </p>
           </div>
           <div className="space-y-4">
             {drafts.map((draft, index) => (
@@ -355,24 +402,6 @@ export function MediaLibrary({
           </div>
         </div>
       )}
-
-      <div className="rounded-xl border bg-muted/20 p-4">
-        <Label>Create a new category</Label>
-        <div className="mt-2 flex gap-2">
-          <Input
-            value={newCategory}
-            onChange={(event) => setNewCategory(event.target.value)}
-            placeholder="e.g. Tournaments"
-          />
-          <Button type="button" onClick={() => void createCategory()}>
-            <Plus /> Create
-          </Button>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          New categories immediately become available in the dropdown above and appear as their own
-          public card/filter.
-        </p>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
