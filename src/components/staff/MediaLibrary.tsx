@@ -55,6 +55,7 @@ export function MediaLibrary({
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
   const [newCategory, setNewCategory] = useState("");
 
   const categoriesWithFallback = [
@@ -90,7 +91,6 @@ export function MediaLibrary({
     if (!selected.length) return;
     setBusy(true);
     try {
-      const uploaded: Draft[] = [];
       const selectedCategory = drafts[0]?.category ?? categoriesWithFallback[0]?.name ?? "Academy";
       for (const file of selected) {
         const r = await requestCmsUpload({
@@ -100,23 +100,25 @@ export function MediaLibrary({
           .from(r.bucket)
           .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
         if (error) throw error;
-        uploaded.push({
+        const uploaded: Draft = {
           ...blank(selectedCategory),
           title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
           kind: file.type.startsWith("video/") ? "video" : "image",
           storage_path: r.path,
           mime_type: file.type,
           preview: URL.createObjectURL(file),
-          sort: items.length + uploaded.length,
-        });
+          sort: items.length,
+        };
+        setDrafts((current) => [...current, uploaded]);
+        setUploadingCount((current) => current - 1);
       }
-      setDrafts((current) => [...current, ...uploaded]);
       toast.success(
-        `${uploaded.length} local media file${uploaded.length === 1 ? "" : "s"} ready to save`,
+        `${selected.length} local media file${selected.length === 1 ? "" : "s"} added to the preview`,
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not upload media");
     } finally {
+      setUploadingCount(0);
       setBusy(false);
     }
   }
@@ -202,9 +204,16 @@ export function MediaLibrary({
         <div className="rounded-xl border bg-card p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold">Selected media preview</h3>
+              <h3 className="font-semibold">
+                Add new gallery items (
+                {Math.max(0, drafts.filter((draft) => draft.storage_path).length)}
+                ready)
+              </h3>
               <p className="text-xs text-muted-foreground">
                 Each selected file becomes a new card; nothing is overwritten.
+                {uploadingCount > 0
+                  ? ` Uploading ${uploadingCount} file${uploadingCount === 1 ? "" : "s"}…`
+                  : ""}
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setDrafts([])}>
@@ -242,7 +251,10 @@ export function MediaLibrary({
                     onChange={(event) => {
                       const files = event.target.files;
                       event.currentTarget.value = "";
-                      if (files) void uploadFiles(files);
+                      if (files) {
+                        setUploadingCount(files.length);
+                        void uploadFiles(files);
+                      }
                     }}
                   />
                 </label>
