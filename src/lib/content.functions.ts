@@ -99,6 +99,7 @@ export type GalleryMedia = {
   mime_type: string | null;
   sort: number;
   is_active: boolean;
+  is_hero: boolean;
   media_url: string | null;
   created_at: string;
 };
@@ -762,6 +763,7 @@ export const saveGalleryMedia = createServerFn({ method: "POST" })
         mime_type: opt(120),
         sort: z.number().int().min(0).max(999),
         is_active: z.boolean(),
+        is_hero: z.boolean(),
       })
       .parse(d),
   )

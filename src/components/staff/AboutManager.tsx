@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Save, Trash2, Upload } from "lucide-react";
+import { Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { deleteAboutSection, saveAboutSection, type AboutSection } from "@/lib/about.functions";
+import {
+  deleteAboutSection,
+  deleteAboutSectionMedia,
+  saveAboutSection,
+  saveAboutSectionMedia,
+  type AboutSection,
+  type AboutSectionMedia,
+} from "@/lib/about.functions";
 import { requestCmsUpload } from "@/lib/content.functions";
 
 function blank(): Partial<AboutSection> {
@@ -23,6 +30,7 @@ function blank(): Partial<AboutSection> {
     accent_color: "#e7b93e",
     is_active: true,
     image_url: null,
+    gallery: [],
   };
 }
 export function AboutManager({
@@ -132,6 +140,53 @@ function AboutEditor({
       toast.success("About image uploaded locally");
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function uploadGallery(files: FileList | File[]) {
+    if (!s.id) {
+      toast.error("Save this About section before adding additional images");
+      return;
+    }
+    setBusy(true);
+    try {
+      const current = s.gallery ?? [];
+      const added: AboutSectionMedia[] = [];
+      for (const file of Array.from(files)) {
+        const r = await requestCmsUpload({
+          data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "about" },
+        });
+        const { error } = await supabase.storage
+          .from(r.bucket)
+          .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+        if (error) throw error;
+        await saveAboutSectionMedia({
+          data: {
+            section_id: s.id,
+            sort: current.length + added.length,
+            storage_path: r.path,
+            image_alt: file.name.replace(/\.[^.]+$/, ""),
+            is_active: true,
+          },
+        });
+        added.push({
+          id: `local-${r.path}`,
+          section_id: s.id,
+          sort: current.length + added.length,
+          storage_path: r.path,
+          image_alt: file.name.replace(/\.[^.]+$/, ""),
+          image_url: URL.createObjectURL(file),
+          is_active: true,
+        });
+      }
+      setS((currentState) => ({
+        ...currentState,
+        gallery: [...(currentState.gallery ?? []), ...added],
+      }));
+      toast.success(`${added.length} About image${added.length === 1 ? "" : "s"} added`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add About images");
     } finally {
       setBusy(false);
     }
@@ -285,6 +340,72 @@ function AboutEditor({
           />
           Published on About page
         </label>
+      </div>
+      <div className="mt-5 rounded-xl border bg-muted/20 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Label>Additional section images</Label>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Add multiple images without replacing this section&apos;s primary image.
+            </p>
+          </div>
+          <Button asChild variant="outline" disabled={busy || !s.id}>
+            <label className="cursor-pointer">
+              <Upload /> Add images
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                  const files = event.target.files;
+                  event.currentTarget.value = "";
+                  if (files) void uploadGallery(files);
+                }}
+              />
+            </label>
+          </Button>
+        </div>
+        {(s.gallery ?? []).length > 0 ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(s.gallery ?? []).map((item, index) => (
+              <div key={item.id} className="overflow-hidden rounded-lg border bg-background">
+                <div className="aspect-video bg-muted/30 p-1">
+                  <img
+                    src={item.image_url ?? ""}
+                    alt={item.image_alt ?? ""}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2 text-xs">
+                  <span className="truncate">
+                    #{index + 1} {item.image_alt}
+                  </span>
+                  <button
+                    type="button"
+                    className="rounded p-1 text-destructive hover:bg-destructive/10"
+                    onClick={async () => {
+                      if (!confirm("Delete this About image?")) return;
+                      await deleteAboutSectionMedia({ data: { id: item.id } });
+                      setS((currentState) => ({
+                        ...currentState,
+                        gallery: (currentState.gallery ?? []).filter(
+                          (media) => media.id !== item.id,
+                        ),
+                      }));
+                      toast.success("About image deleted");
+                    }}
+                    aria-label="Delete About image"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 text-xs text-muted-foreground">No additional images yet.</p>
+        )}
       </div>
       <div className="mt-5 flex gap-2">
         <Button disabled={busy} onClick={() => void save()}>

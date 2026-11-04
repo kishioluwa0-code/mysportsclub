@@ -484,6 +484,36 @@ export type Database = {
         }
         Relationships: []
       }
+      about_section_media: {
+        Row: {
+          created_at: string
+          id: string
+          image_alt: string | null
+          is_active: boolean
+          section_id: string
+          sort: number
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_alt?: string | null
+          is_active?: boolean
+          section_id: string
+          sort?: number
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_alt?: string | null
+          is_active?: boolean
+          section_id?: string
+          sort?: number
+          storage_path?: string
+        }
+        Relationships: []
+      }
       gallery_media: {
         Row: {
           caption: string | null
@@ -491,6 +521,7 @@ export type Database = {
           created_at: string
           external_url: string | null
           id: string
+          is_hero: boolean
           is_active: boolean
           kind: string
           mime_type: string | null
@@ -504,6 +535,7 @@ export type Database = {
           created_at?: string
           external_url?: string | null
           id?: string
+          is_hero?: boolean
           is_active?: boolean
           kind: string
           mime_type?: string | null
@@ -517,6 +549,7 @@ export type Database = {
           created_at?: string
           external_url?: string | null
           id?: string
+          is_hero?: boolean
           is_active?: boolean
           kind?: string
           mime_type?: string | null

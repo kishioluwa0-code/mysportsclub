@@ -2,19 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Check, CircleAlert, FileText, LogOut, MailCheck } from "lucide-react";
+import { Check, CircleAlert, FileText, LogOut, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentUploader } from "@/components/site/DocumentUploader";
-import {
-  DOCUMENT_TYPES,
-  getMyPortal,
-  requestParentAccess,
-  updateMyContact,
-} from "@/lib/applications.functions";
+import { DOCUMENT_TYPES, getMyPortal, updateMyContact } from "@/lib/applications.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/portal")({
@@ -67,79 +62,29 @@ function Portal() {
         ) : session ? (
           <Dashboard />
         ) : (
-          <RequestAccess />
+          <SignInPrompt />
         )}
       </section>
     </>
   );
 }
 
-function RequestAccess() {
-  const [email, setEmail] = useState("");
-  const [reference, setReference] = useState("");
-  const [name, setName] = useState("");
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await requestParentAccess({ data: { email, reference, name } });
-      setSent(true);
-    } catch {
-      toast.error("Check the email and reference number");
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (sent)
-    return (
-      <div className="rounded-xl border-t-4 border-gold bg-card p-8 text-center shadow-lg">
-        <MailCheck className="mx-auto h-10 w-10 text-primary" />
-        <h2 className="mt-4 text-3xl font-extrabold uppercase text-navy">Request received</h2>
-        <p className="mt-2 text-muted-foreground">
-          Our admissions team will check your details and email you a secure sign-in link. Open it
-          on this device to enter the portal.
-        </p>
-      </div>
-    );
+function SignInPrompt() {
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-xl border bg-card p-6 shadow-lg sm:p-8">
+    <div className="grid gap-4 rounded-xl border bg-card p-6 shadow-lg sm:p-8">
       <div>
-        <h2 className="text-3xl font-extrabold uppercase text-navy">Request a sign-in link</h2>
+        <h2 className="text-3xl font-extrabold uppercase text-navy">Sign in to continue</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Use the guardian email you gave on the application. Admissions sends your link after
-          checking it — there are no passwords.
+          Use the parent email and password created during your application. If you have not applied
+          yet, create your account at the start of the application process.
         </p>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="pname">Your name</Label>
-        <Input id="pname" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="pemail">Guardian email *</Label>
-        <Input
-          id="pemail"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="pref">Application reference *</Label>
-        <Input
-          id="pref"
-          required
-          placeholder="BSA-2026-XXXXXXXX"
-          value={reference}
-          onChange={(e) => setReference(e.target.value)}
-        />
-      </div>
-      <Button disabled={busy} className="justify-self-start font-display font-bold uppercase">
-        {busy ? "Sending…" : "Request sign-in link"}
+      <Button asChild className="justify-self-start font-display font-bold uppercase">
+        <a href="/auth?redirect=/portal">
+          <LogIn className="h-4 w-4" /> Sign in with password
+        </a>
       </Button>
-    </form>
+    </div>
   );
 }
 
@@ -177,12 +122,9 @@ function Dashboard() {
         <div className="rounded-xl border bg-card p-8 text-center">
           <CircleAlert className="mx-auto h-8 w-8 text-gold" />
           <p className="mt-3 text-muted-foreground">
-            No approved applications are linked to this email yet. Request access with your
-            reference number and admissions will confirm it.
+            No submitted applications are linked to this account yet. Start an application with this
+            same email address, then return here to track it.
           </p>
-        </div>
-        <div className="mt-6">
-          <RequestAccess />
         </div>
       </>
     );

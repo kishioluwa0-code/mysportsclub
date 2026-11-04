@@ -234,7 +234,13 @@ function ContentAdminPage() {
       )}
       {tab === "slides" && <SlideManager slides={q.data?.slides ?? []} onRefresh={refresh} />}
       {tab === "feeds" && <FeedManager feeds={q.data?.feeds ?? []} onRefresh={refresh} />}
-      {tab === "media" && <MediaLibrary items={q.data?.gallery ?? []} onRefresh={refresh} />}
+      {tab === "media" && (
+        <MediaLibrary
+          items={q.data?.gallery ?? []}
+          categories={q.data?.categories ?? []}
+          onRefresh={refresh}
+        />
+      )}
       {tab === "about" && <AboutManager sections={aboutQ.data ?? []} onRefresh={refresh} />}
     </div>
   );

@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -213,36 +212,6 @@ export const completeApplicationUpload = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Public: parent asks admissions for a sign-in link. Never reveals whether the reference matched. */
-export const requestParentAccess = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    z
-      .object({
-        email: z.string().trim().toLowerCase().email().max(255),
-        reference: z.string().trim().toUpperCase().min(8).max(40),
-        name: z.string().trim().max(120).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data }) => {
-    const db = await admin();
-    const { enforcePublicIntakeRateLimit } = await import("./public-intake-rate-limit.server");
-    await enforcePublicIntakeRateLimit("parent_access", `email:${data.email}`, 3, 600);
-    const limitedRequestDb = db as unknown as {
-      rpc: (
-        functionName: string,
-        args: Record<string, string | null>,
-      ) => Promise<{ error: unknown }>;
-    };
-    const { error } = await limitedRequestDb.rpc("create_parent_access_request_limited", {
-      p_email: data.email,
-      p_reference_number: data.reference,
-      p_guardian_name: data.name ?? null,
-    });
-    if (error) throw new Error("Could not process request");
-    return { ok: true };
-  });
-
 async function requireAdmin(context: { supabase: SupabaseClient<Database>; userId: string }) {
   const { data } = await context.supabase.rpc("is_admin", { _user_id: context.userId });
   if (!data) throw httpError(403, "Admin access required");
@@ -259,86 +228,9 @@ async function requireActiveAccount(context: {
   if (!data) throw httpError(403, "This account is suspended");
 }
 
-export const listAccessRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await requireAdmin(context);
-    const { data: reqs } = await context.supabase
-      .from("parent_access_requests")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    const db = await admin();
-    const refs = [...new Set((reqs ?? []).map((r) => r.reference_number))];
-    const { data: apps } = refs.length
-      ? await db
-          .from("applications")
-          .select("reference_number, guardian_email, player_name")
-          .in("reference_number", refs)
-      : { data: [] };
-    return (reqs ?? []).map((r) => {
-      const app = apps?.find((a) => a.reference_number === r.reference_number);
-      return {
-        ...r,
-        player_name: app?.player_name ?? null,
-        matches: Boolean(app && app.guardian_email?.toLowerCase() === r.email),
-      };
-    });
-  });
-
-export const decideAccessRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ id: z.string().uuid(), action: z.enum(["send", "decline"]) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await requireAdmin(context);
-    const { data: req } = await context.supabase
-      .from("parent_access_requests")
-      .select("*")
-      .eq("id", data.id)
-      .single();
-    if (!req) throw new Error("Request not found");
-    if (data.action === "decline") {
-      const { data: updated, error } = await context.supabase
-        .from("parent_access_requests")
-        .update({ status: "declined" })
-        .eq("id", data.id)
-        .select("id")
-        .maybeSingle();
-      if (error || !updated) throw new Error("Could not decline access request");
-      return { ok: true };
-    }
-    const db = await admin();
-    const { data: app } = await db
-      .from("applications")
-      .select("guardian_email")
-      .eq("reference_number", req.reference_number)
-      .maybeSingle();
-    if (!app || app.guardian_email?.toLowerCase() !== req.email)
-      throw new Error("This email does not match the guardian email on that application");
-    const origin = getRequestHeader("origin") ?? "";
-    const { error } = await db.auth.signInWithOtp({
-      email: req.email,
-      options: { shouldCreateUser: true, emailRedirectTo: `${origin}/portal` },
-    });
-    if (error) throw new Error("Could not send the sign-in link. Try again in a minute.");
-    const { data: updated, error: updateError } = await context.supabase
-      .from("parent_access_requests")
-      .update({ status: "sent", sent_at: new Date().toISOString() })
-      .eq("id", data.id)
-      .select("id")
-      .maybeSingle();
-    if (updateError || !updated)
-      throw new Error(
-        "The sign-in link was sent, but the request status could not be saved. Verify the request before retrying.",
-      );
-    return { ok: true };
-  });
-
 const PROGRESS = ["submitted", "under_review", "shortlisted", "accepted"] as const;
 
-/** Parent portal: account-linked applications are available immediately; legacy access requests remain supported. */
+/** Parent portal: account-linked applications are available immediately after password sign-in. */
 export const getMyPortal = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -353,23 +245,7 @@ export const getMyPortal = createServerFn({ method: "GET" })
       .select(applicationFields)
       .eq("parent_user_id", context.userId)
       .order("created_at", { ascending: false });
-    let apps = linked ?? [];
-    if (apps.length === 0) {
-      const { data: approved } = await db
-        .from("parent_access_requests")
-        .select("reference_number")
-        .eq("email", email)
-        .eq("status", "sent");
-      const refs = (approved ?? []).map((r) => r.reference_number);
-      if (refs.length) {
-        const { data: legacy } = await db
-          .from("applications")
-          .select(applicationFields)
-          .in("reference_number", refs)
-          .ilike("guardian_email", email);
-        apps = legacy ?? [];
-      }
-    }
+    const apps = linked ?? [];
     if (apps.length === 0) return { approved: false, email, applications: [] };
     const ids = apps.map((a) => a.id);
     const { data: docs } = ids.length

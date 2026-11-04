@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,14 +17,16 @@ export const Route = createFileRoute("/auth")({
       !search["redirect"].startsWith("//")
         ? search["redirect"]
         : "/dashboard",
-    mode: search["mode"] === "invite" ? "invite" : "sign-in",
   }),
   head: () => ({
     meta: [
-      { title: "Staff Sign In — Buruj Sports Academy" },
-      { name: "description", content: "Secure staff and coach access for Buruj Sports Academy." },
-      { property: "og:title", content: "Staff Sign In — Buruj Sports Academy" },
-      { property: "og:description", content: "Secure staff and coach access." },
+      { title: "Account Sign In — Buruj Sports Academy" },
+      {
+        name: "description",
+        content: "Secure parent, staff and coach access for Buruj Sports Academy.",
+      },
+      { property: "og:title", content: "Account Sign In — Buruj Sports Academy" },
+      { property: "og:description", content: "Secure parent and staff account access." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -34,39 +36,25 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { redirect, mode } = Route.useSearch();
+  const { redirect } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [loading, setLoading] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [validInviteSession, setValidInviteSession] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setValidInviteSession(Boolean(data.session?.user.invited_at));
-      setSessionReady(true);
-    });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mode === "invite") setValidInviteSession(Boolean(session?.user.invited_at));
-    });
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, [mode]);
+  const [firstLoginChoice, setFirstLoginChoice] = useState(false);
+  const [passwordSetup, setPasswordSetup] = useState(false);
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) {
       toast.error("Email or password is incorrect");
+      return;
+    }
+    if (data.user.user_metadata?.temporary_password === true) {
+      setFirstLoginChoice(true);
       return;
     }
     await navigate({ to: redirect });
@@ -79,18 +67,28 @@ function AuthPage() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({
+      password,
+      data: { temporary_password: false },
+    });
     setLoading(false);
     if (error) {
       toast.error(error.message || "Could not set your password");
       return;
     }
-    toast.success("Your account is ready");
+    toast.success("Your password has been updated");
     await navigate({ to: redirect });
   }
 
-  const inviteMode = mode === "invite";
-  const showPasswordSetup = inviteMode && sessionReady && validInviteSession;
+  async function continueWithDefaultPassword() {
+    setLoading(true);
+    const { error } = await supabase.auth.updateUser({ data: { temporary_password: false } });
+    setLoading(false);
+    if (error) {
+      toast.error("You can continue, but the first-login reminder could not be cleared.");
+    }
+    await navigate({ to: redirect });
+  }
 
   return (
     <section className="min-h-[calc(100vh-8rem)] bg-secondary px-4 py-16 sm:px-6">
@@ -103,18 +101,19 @@ function AuthPage() {
           />
           <div>
             <p className="font-display text-sm uppercase tracking-[0.2em] text-muted-foreground">
-              Staff portal
+              Academy account
             </p>
             <h1 className="font-display text-2xl font-bold text-foreground">
-              {showPasswordSetup ? "Set your password" : "Sign in"}
+              {passwordSetup ? "Change your password" : firstLoginChoice ? "Welcome" : "Sign in"}
             </h1>
           </div>
         </div>
 
-        {showPasswordSetup ? (
+        {passwordSetup ? (
           <>
             <p className="mt-5 text-muted-foreground">
-              Choose a password for your invited account. Use at least eight characters.
+              Your administrator gave you a default password. You can replace it now with a password
+              only you know.
             </p>
             <form onSubmit={setInitialPassword} className="mt-7 space-y-4">
               <div className="space-y-1.5">
@@ -151,23 +150,35 @@ function AuthPage() {
               </Button>
             </form>
           </>
-        ) : inviteMode ? (
+        ) : firstLoginChoice ? (
           <div className="mt-5 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {sessionReady
-                ? "This invitation link is invalid or has expired. Ask an administrator to send a new invitation."
-                : "Checking your invitation…"}
+            <p className="text-muted-foreground">
+              You are signed in with the administrator-provided default password. Change it now or
+              continue to your workspace.
             </p>
-            {sessionReady ? (
-              <Button asChild variant="outline" className="w-full">
-                <a href="/auth">Return to staff sign-in</a>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Button
+                type="button"
+                onClick={() => setPasswordSetup(true)}
+                disabled={loading}
+                className="font-display font-bold uppercase"
+              >
+                Change password
               </Button>
-            ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void continueWithDefaultPassword()}
+                disabled={loading}
+              >
+                {loading ? "Continuing…" : "Continue"}
+              </Button>
+            </div>
           </div>
         ) : (
           <>
             <p className="mt-5 text-muted-foreground">
-              Sign in with your approved staff or coach account.
+              Sign in with the email and password provided by your administrator.
             </p>
             <form onSubmit={signIn} className="mt-7 space-y-4">
               <div className="space-y-1.5">

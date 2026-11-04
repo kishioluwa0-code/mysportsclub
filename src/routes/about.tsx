@@ -84,6 +84,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
             {section.title}
           </h1>
           <div className="mt-6 max-w-2xl">{inner}</div>
+          <SectionGallery section={section} dark />
         </div>
       </section>
     );
@@ -141,6 +142,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
             </div>
           </Reveal>
         )}
+        <SectionGallery section={section} />
       </section>
     );
   return (
@@ -167,7 +169,26 @@ function AboutSectionView({ section }: { section: AboutSection }) {
             />
           </div>
         )}
+        <SectionGallery section={section} />
       </div>
     </section>
+  );
+}
+
+function SectionGallery({ section, dark = false }: { section: AboutSection; dark?: boolean }) {
+  if (!section.gallery?.length) return null;
+  return (
+    <div className={`mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${dark ? "opacity-95" : ""}`}>
+      {section.gallery.map((item) => (
+        <div key={item.id} className="overflow-hidden rounded-xl bg-black/10 p-1">
+          <img
+            src={item.image_url ?? ""}
+            alt={item.image_alt ?? section.title}
+            className="aspect-[4/3] h-full w-full object-contain"
+            loading="lazy"
+          />
+        </div>
+      ))}
+    </div>
   );
 }

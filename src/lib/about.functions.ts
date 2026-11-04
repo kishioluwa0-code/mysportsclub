@@ -24,6 +24,16 @@ export type AboutSection = {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  gallery: AboutSectionMedia[];
+};
+export type AboutSectionMedia = {
+  id: string;
+  section_id: string;
+  sort: number;
+  storage_path: string;
+  image_alt: string | null;
+  image_url: string | null;
+  is_active: boolean;
 };
 
 function publicClient() {
@@ -68,11 +78,31 @@ const path = z
   .transform((v) => v || null);
 
 async function hydrate(rows: any[]): Promise<AboutSection[]> {
-  const urls = await signImages(rows.map((row) => row.image_path));
+  const ids = rows.map((row) => row.id).filter(Boolean);
+  const client = publicClient() as any;
+  const { data: mediaRows } = ids.length
+    ? await client
+        .from("about_section_media")
+        .select("id,section_id,sort,storage_path,image_alt,is_active")
+        .in("section_id", ids)
+        .order("sort")
+        .order("created_at")
+    : { data: [] };
+  const media = mediaRows ?? [];
+  const urls = await signImages([
+    ...rows.map((row) => row.image_path),
+    ...media.map((row: any) => row.storage_path),
+  ]);
+  const bySection = new Map<string, AboutSectionMedia[]>();
+  for (const row of media) {
+    const item = { ...row, image_url: urls.get(row.storage_path) ?? null } as AboutSectionMedia;
+    bySection.set(row.section_id, [...(bySection.get(row.section_id) ?? []), item]);
+  }
   return rows.map((row) => ({
     ...row,
     body_html: cleanHtml(row.body_html ?? ""),
     image_url: row.image_path ? (urls.get(row.image_path) ?? null) : null,
+    gallery: bySection.get(row.id) ?? [],
   }));
 }
 
@@ -162,5 +192,42 @@ export const deleteAboutSection = createServerFn({ method: "POST" })
       .delete()
       .eq("id", data.id);
     if (error) throw new Error("Could not delete About section");
+    return { ok: true };
+  });
+
+export const saveAboutSectionMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        section_id: z.string().uuid(),
+        sort: z.number().int().min(0).max(999),
+        storage_path: path,
+        image_alt: z.string().trim().max(180).nullable().optional(),
+        is_active: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { id, ...row } = data;
+    const result = id
+      ? await (context.supabase as any).from("about_section_media").update(row).eq("id", id)
+      : await (context.supabase as any).from("about_section_media").insert(row);
+    if (result.error) throw new Error(result.error.message || "Could not save About image");
+    return { ok: true };
+  });
+
+export const deleteAboutSectionMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { error } = await (context.supabase as any)
+      .from("about_section_media")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error("Could not delete About image");
     return { ok: true };
   });

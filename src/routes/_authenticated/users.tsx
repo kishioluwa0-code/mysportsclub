@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  MailPlus,
+  UserPlus,
   Search,
   ShieldCheck,
   UserRoundCog,
@@ -34,7 +34,7 @@ import { Label } from "@/components/ui/label";
 import {
   deleteManagedUser,
   getUserManagementPage,
-  inviteManagedUser,
+  createManagedUser,
   setManagedUserSuspended,
   updateManagedUserRoles,
   type ManagedUser,
@@ -59,7 +59,7 @@ export const Route = createFileRoute("/_authenticated/users")({
   head: () => ({
     meta: [
       { title: "User Management — Buruj Sports Academy" },
-      { name: "description", content: "Invite users and manage account access and roles." },
+      { name: "description", content: "Create users and manage account access and roles." },
     ],
   }),
   component: UserManagementPage,
@@ -69,9 +69,11 @@ function UserManagementPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRoles, setInviteRoles] = useState<AppRole[]>(["coach"]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createEmail, setCreateEmail] = useState("");
+  const [createName, setCreateName] = useState("");
+  const [defaultPassword, setDefaultPassword] = useState("");
+  const [createRoles, setCreateRoles] = useState<AppRole[]>(["coach"]);
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editingRoles, setEditingRoles] = useState<AppRole[]>([]);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
@@ -83,16 +85,26 @@ function UserManagementPage() {
   });
   const refreshUsers = () => queryClient.invalidateQueries({ queryKey: ["user-management"] });
 
-  const inviteMutation = useMutation({
-    mutationFn: () => inviteManagedUser({ data: { email: inviteEmail, roles: inviteRoles } }),
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createManagedUser({
+        data: {
+          email: createEmail,
+          displayName: createName || undefined,
+          defaultPassword,
+          roles: createRoles,
+        },
+      }),
     onSuccess: () => {
-      toast.success("Invitation sent");
-      setInviteOpen(false);
-      setInviteEmail("");
-      setInviteRoles(["coach"]);
+      toast.success("User account created");
+      setCreateOpen(false);
+      setCreateEmail("");
+      setCreateName("");
+      setDefaultPassword("");
+      setCreateRoles(["coach"]);
       void refreshUsers();
     },
-    onError: (error) => toast.error(errorMessage(error, "Could not send invitation")),
+    onError: (error) => toast.error(errorMessage(error, "Could not create user account")),
   });
 
   const rolesMutation = useMutation({
@@ -149,9 +161,9 @@ function UserManagementPage() {
     setEditingRoles([...user.roles]);
   }
 
-  async function submitInvite(event: React.FormEvent) {
+  async function submitCreate(event: React.FormEvent) {
     event.preventDefault();
-    await inviteMutation.mutateAsync();
+    await createMutation.mutateAsync();
   }
 
   async function confirmSelectedAction(event: React.MouseEvent<HTMLButtonElement>) {
@@ -189,12 +201,12 @@ function UserManagementPage() {
               User management
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              Invite accounts, assign roles, suspend sign-in, revoke app access, or permanently
-              delete a user. All changes are checked again on the server.
+              Create accounts with a default password, assign roles, suspend sign-in, revoke app
+              access, or permanently delete a user. All changes are checked again on the server.
             </p>
           </div>
           <Button
-            onClick={() => setInviteOpen(true)}
+            onClick={() => setCreateOpen(true)}
             disabled={!usersQuery.data || usersQuery.isError}
             title={
               usersQuery.isError
@@ -203,7 +215,7 @@ function UserManagementPage() {
             }
             className="shrink-0 font-display font-bold uppercase"
           >
-            <MailPlus className="h-4 w-4" /> Invite user
+            <UserPlus className="h-4 w-4" /> Create user
           </Button>
         </header>
 
@@ -444,30 +456,53 @@ function UserManagementPage() {
         </section>
       </div>
 
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Invite a user</DialogTitle>
+            <DialogTitle>Create a user account</DialogTitle>
             <DialogDescription>
-              Supabase sends a one-time invitation link. The selected roles are assigned before the
-              user can enter the app.
+              No email is sent. Give the user their email and default password securely. On first
+              sign-in, they can change the password or continue with the default.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={submitInvite} className="space-y-5">
+          <form onSubmit={submitCreate} className="space-y-5">
             <div className="space-y-1.5">
-              <Label htmlFor="invite-email">Email address</Label>
+              <Label htmlFor="create-email">Email address</Label>
               <Input
-                id="invite-email"
+                id="create-email"
                 type="email"
                 required
                 maxLength={255}
-                value={inviteEmail}
-                onChange={(event) => setInviteEmail(event.target.value)}
+                value={createEmail}
+                onChange={(event) => setCreateEmail(event.target.value)}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="create-name">Display name (optional)</Label>
+              <Input
+                id="create-name"
+                maxLength={120}
+                value={createName}
+                onChange={(event) => setCreateName(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="default-password">Default password</Label>
+              <Input
+                id="default-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={72}
+                required
+                value={defaultPassword}
+                onChange={(event) => setDefaultPassword(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Use at least 8 characters.</p>
+            </div>
             <RoleChecklist
-              selected={inviteRoles}
-              onChange={setInviteRoles}
+              selected={createRoles}
+              onChange={setCreateRoles}
               allowOwner={Boolean(usersQuery.data?.canAssignOwner)}
             />
             <p className="text-xs text-muted-foreground">
@@ -475,11 +510,11 @@ function UserManagementPage() {
               first active owner.
             </p>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={inviteMutation.isPending || inviteRoles.length === 0}>
-                {inviteMutation.isPending ? "Sending…" : "Send invitation"}
+              <Button type="submit" disabled={createMutation.isPending || createRoles.length === 0}>
+                {createMutation.isPending ? "Creating…" : "Create account"}
               </Button>
             </DialogFooter>
           </form>

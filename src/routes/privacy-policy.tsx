@@ -52,7 +52,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
   {
     h: "Storage & security",
     p: [
-      "Files and records are kept in private, access-controlled storage. Only authorised staff can view documents; parents sign in by secure one-time magic links sent by the academy.",
+      "Files and records are kept in private, access-controlled storage. Only authorised staff can view documents; parents sign in with the password-protected account created during the application process.",
     ],
   },
   {

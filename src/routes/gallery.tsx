@@ -73,12 +73,20 @@ function Gallery() {
   const [cat, setCat] = useState("All");
   const [active, setActive] = useState<LightboxItem | null>(null);
 
-  const media = (managed.length ? managed : FALLBACK) as LightboxItem[];
+  const galleryItems = managed.filter((item) => !item.is_hero);
+  const media = (
+    galleryItems.length ? galleryItems : managed.length ? managed : FALLBACK
+  ) as LightboxItem[];
   const cats = useMemo(
-    () => ["All", ...new Set(media.map((item) => item.caption || "Academy"))],
+    () => [
+      "All",
+      ...new Set(media.map((item) => (item as (typeof managed)[number]).category || "Academy")),
+    ],
     [media],
   );
-  const shown = media.filter((item) => cat === "All" || (item.caption || "Academy") === cat);
+  const shown = media.filter(
+    (item) => cat === "All" || ((item as (typeof managed)[number]).category || "Academy") === cat,
+  );
 
   const open = (item: LightboxItem) => setActive(item);
   const move = (direction: number) => {
@@ -87,7 +95,8 @@ function Gallery() {
     setActive(shown[(index + direction + shown.length) % shown.length] || null);
   };
 
-  const heroImage = shown[0]?.media_url || training;
+  const managedHero = managed.find((item) => item.is_hero && item.media_url);
+  const heroImage = managedHero?.media_url || shown[0]?.media_url || training;
 
   return (
     <>
@@ -114,8 +123,8 @@ function Gallery() {
                 </h1>
 
                 <p className="mt-6 max-w-md text-lg text-white/80">
-                  Staff managed local images and videos, plus approved YouTube highlights.
-                  Select any item to open the lightbox.
+                  Staff managed local images and videos, plus approved YouTube highlights. Select
+                  any item to open the lightbox.
                 </p>
 
                 <a
@@ -123,7 +132,9 @@ function Gallery() {
                   className="mt-8 inline-flex w-fit items-center justify-center rounded-lg border border-gold bg-gold px-5 py-3 font-display text-base font-black uppercase tracking-wide text-[#071b39] transition hover:brightness-95"
                 >
                   Explore Gallery
-                  <span aria-hidden="true" className="ml-2 text-lg">→</span>
+                  <span aria-hidden="true" className="ml-2 text-lg">
+                    →
+                  </span>
                 </a>
               </div>
 

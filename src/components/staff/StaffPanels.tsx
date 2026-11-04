@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   reviewApplicationCompleteness,
-  decideAccessRequest,
   getApplicationDocuments,
-  listAccessRequests,
 } from "@/lib/applications.functions";
 import { listCvRequests, setCvRequestStatus } from "@/lib/cv.functions";
 
@@ -128,67 +126,6 @@ function List({ title, items, tone }: { title: string; items: string[]; tone?: "
         ))}
       </ul>
     </div>
-  );
-}
-
-export function AccessRequestsPanel() {
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["access-requests"], queryFn: () => listAccessRequests() });
-  async function act(id: string, action: "send" | "decline") {
-    try {
-      await decideAccessRequest({ data: { id, action } });
-      toast.success(action === "send" ? "Sign-in link emailed to the parent" : "Request declined");
-      qc.invalidateQueries({ queryKey: ["access-requests"] });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed");
-    }
-  }
-  const rows = q.data ?? [];
-  return (
-    <section className="mt-8 rounded-lg border bg-card p-5 shadow-sm">
-      <h2 className="text-3xl font-extrabold uppercase text-navy">Parent portal requests</h2>
-      <p className="text-sm text-muted-foreground">
-        Parents can only sign in with a link you send. Check the email matches the application
-        before sending.
-      </p>
-      {rows.length === 0 ? (
-        <p className="py-6 text-center text-muted-foreground">No requests yet.</p>
-      ) : (
-        <div className="mt-4 divide-y">
-          {rows.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-navy">
-                  {r.email}
-                  {r.guardian_name ? ` · ${r.guardian_name}` : ""}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-mono">{r.reference_number}</span> ·{" "}
-                  {r.player_name ?? "no matching application"} ·{" "}
-                  {new Date(r.created_at).toLocaleDateString()}
-                </p>
-              </div>
-              {r.matches ? (
-                <Badge>Email matches</Badge>
-              ) : (
-                <Badge variant="destructive">No match</Badge>
-              )}
-              <Badge variant="secondary">{r.status}</Badge>
-              {r.status !== "declined" && (
-                <Button size="sm" disabled={!r.matches} onClick={() => act(r.id, "send")}>
-                  {r.status === "sent" ? "Resend link" : "Send magic link"}
-                </Button>
-              )}
-              {r.status === "pending" && (
-                <Button size="sm" variant="outline" onClick={() => act(r.id, "decline")}>
-                  Decline
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }
 

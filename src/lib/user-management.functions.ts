@@ -153,80 +153,62 @@ type SuspensionRow = {
   reason: string | null;
 };
 
-const inviteSchema = z.object({
+const createUserSchema = z.object({
   email: z
     .string()
     .trim()
     .email()
     .max(255)
     .transform((email) => email.toLowerCase()),
+  displayName: z.string().trim().max(120).optional(),
+  defaultPassword: z.string().min(8).max(72),
   roles: roleArraySchema
     .min(1)
     .refine((roles) => new Set(roles).size === roles.length, "Choose each role only once"),
 });
 
-function inviteRedirectUrl(roles: AppRole[]): string {
-  const configured = process.env["SITE_URL"];
-  if (!configured)
-    throw new Error("Set SITE_URL in the server runtime before sending invitations.");
-  let site: URL;
-  try {
-    site = new URL(configured);
-  } catch {
-    throw new Error("SITE_URL must be a valid production website origin.");
-  }
-  const local = site.hostname === "localhost" || site.hostname === "127.0.0.1";
-  if (site.protocol !== "https:" && !(local && site.protocol === "http:")) {
-    throw new Error("User invitations require an HTTPS SITE_URL.");
-  }
-  const invite = new URL("/auth", site);
-  invite.searchParams.set("mode", "invite");
-  invite.searchParams.set(
-    "redirect",
-    roles.some((role) => role === "admin" || role === "owner" || role === "coach")
-      ? "/dashboard"
-      : "/portal",
-  );
-  return invite.toString();
-}
-
-export const inviteManagedUser = createServerFn({ method: "POST" })
+export const createManagedUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => inviteSchema.parse(input))
+  .inputValidator((input) => createUserSchema.parse(input))
   .handler(async ({ context, data }) => {
     await authorizeAdmin(context);
     const admin = await getAdminClient();
-    const { data: invite, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
-      data.email,
-      {
-        redirectTo: inviteRedirectUrl(data.roles),
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email: data.email,
+      password: data.defaultPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: data.displayName || null,
+        temporary_password: true,
       },
-    );
-    if (inviteError || !invite.user) {
+    });
+    if (createError || !created.user) {
       throw new Error(
-        "Could not send the invitation. Check the address and whether an account already exists.",
+        createError?.message?.toLowerCase().includes("already")
+          ? "An account with this email already exists."
+          : "Could not create the user account. Check the email and password requirements.",
       );
     }
 
     const { error: roleError } = await admin.rpc("admin_set_user_roles", {
       p_actor_id: context.userId,
-      p_target_id: invite.user.id,
+      p_target_id: created.user.id,
       p_roles: data.roles,
       p_action: "invite",
     });
     if (roleError) {
-      const { error: rollbackError } = await admin.auth.admin.deleteUser(invite.user.id);
+      const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
       if (rollbackError) {
         throw new Error(
-          "The invitation was created but role assignment failed. The account has no app role; remove or retry it from User Management.",
+          "The account was created but role assignment failed. The account has no app role; remove or retry it from User Management.",
         );
       }
       throwManagementRpcError(
         roleError,
-        "Could not assign the requested role; the invitation was canceled.",
+        "Could not assign the requested role; the account was canceled.",
       );
     }
-    return { ok: true };
+    return { ok: true, userId: created.user.id };
   });
 
 export const updateManagedUserRoles = createServerFn({ method: "POST" })

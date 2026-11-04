@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   deleteGalleryMedia,
   requestCmsUpload,
+  saveCategory,
   saveGalleryMedia,
   type GalleryMedia,
 } from "@/lib/content.functions";
 
+type Category = { name: string };
 type Draft = {
   id?: string;
   title: string;
@@ -24,234 +26,367 @@ type Draft = {
   mime_type: string | null;
   sort: number;
   is_active: boolean;
+  is_hero: boolean;
   preview?: string | null;
 };
-const blank = (): Draft => ({
+
+const blank = (category = "Academy"): Draft => ({
   title: "",
   caption: "",
-  category: "Academy",
+  category,
   kind: "image",
   storage_path: null,
   external_url: null,
   mime_type: null,
   sort: 0,
   is_active: true,
+  is_hero: false,
   preview: null,
 });
 
 export function MediaLibrary({
   items,
+  categories,
   onRefresh,
 }: {
   items: GalleryMedia[];
+  categories: Category[];
   onRefresh: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
-  const edit = (item: GalleryMedia) =>
-    setDraft({
-      id: item.id,
-      title: item.title,
-      caption: item.caption ?? "",
-      category: item.category,
-      kind: item.kind,
-      storage_path: item.storage_path,
-      external_url: item.external_url,
-      mime_type: item.mime_type,
-      sort: item.sort,
-      is_active: item.is_active,
-      preview: item.media_url,
-    });
-  async function upload(file: File) {
-    if (!draft) return;
+  const [newCategory, setNewCategory] = useState("");
+
+  const categoriesWithFallback = [
+    ...new Map(
+      [{ name: "Academy" }, ...categories].map((category) => [
+        category.name.toLowerCase(),
+        category,
+      ]),
+    ).values(),
+  ];
+
+  function edit(item: GalleryMedia) {
+    setDrafts([
+      {
+        id: item.id,
+        title: item.title,
+        caption: item.caption ?? "",
+        category: item.category,
+        kind: item.kind,
+        storage_path: item.storage_path,
+        external_url: item.external_url,
+        mime_type: item.mime_type,
+        sort: item.sort,
+        is_active: item.is_active,
+        is_hero: item.is_hero,
+        preview: item.media_url,
+      },
+    ]);
+  }
+
+  async function uploadFiles(files: FileList | File[]) {
+    const selected = Array.from(files);
+    if (!selected.length) return;
     setBusy(true);
     try {
-      const r = await requestCmsUpload({
-        data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
-      });
-      const { error } = await supabase.storage
-        .from(r.bucket)
-        .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
-      if (error) throw error;
-      setDraft({
-        ...draft,
-        kind: file.type.startsWith("video/") ? "video" : "image",
-        storage_path: r.path,
-        external_url: null,
-        mime_type: file.type,
-        preview: URL.createObjectURL(file),
-      });
-      toast.success("Local media uploaded");
-    } catch (e) {
-      toast.error((e as Error).message);
+      const uploaded: Draft[] = [];
+      for (const file of selected) {
+        const r = await requestCmsUpload({
+          data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
+        });
+        const { error } = await supabase.storage
+          .from(r.bucket)
+          .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+        if (error) throw error;
+        uploaded.push({
+          ...blank(categoriesWithFallback[0]?.name ?? "Academy"),
+          title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+          kind: file.type.startsWith("video/") ? "video" : "image",
+          storage_path: r.path,
+          mime_type: file.type,
+          preview: URL.createObjectURL(file),
+          sort: items.length + uploaded.length,
+        });
+      }
+      setDrafts((current) => [...current, ...uploaded]);
+      toast.success(
+        `${uploaded.length} local media file${uploaded.length === 1 ? "" : "s"} ready to save`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload media");
     } finally {
       setBusy(false);
     }
   }
-  async function save() {
-    if (!draft) return;
-    setBusy(true);
+
+  async function createCategory() {
+    const name = newCategory.trim();
+    if (!name) return;
     try {
-      await saveGalleryMedia({
-        data: {
-          id: draft.id,
-          title: draft.title,
-          caption: draft.caption || null,
-          category: draft.category,
-          kind: draft.kind,
-          storage_path: draft.storage_path,
-          external_url: draft.external_url || null,
-          mime_type: draft.mime_type,
-          sort: Number(draft.sort),
-          is_active: draft.is_active,
-        },
-      });
-      toast.success("Media saved");
-      setDraft(null);
+      await saveCategory({ data: { name, description: null } });
+      setNewCategory("");
+      setDrafts((current) => current.map((draft) => ({ ...draft, category: name })));
       onRefresh();
-    } catch (e) {
-      toast.error((e as Error).message);
+      toast.success("Category created and selected");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create category");
+    }
+  }
+
+  async function saveAll() {
+    if (!drafts.length) return;
+    setBusy(true);
+    try {
+      for (const draft of drafts) {
+        await saveGalleryMedia({
+          data: {
+            id: draft.id,
+            title: draft.title.trim() || "Untitled media",
+            caption: draft.caption || null,
+            category: draft.category,
+            kind: draft.kind,
+            storage_path: draft.storage_path,
+            external_url: draft.external_url || null,
+            mime_type: draft.mime_type,
+            sort: Number(draft.sort),
+            is_active: draft.is_active,
+            is_hero: draft.is_hero,
+          },
+        });
+      }
+      toast.success(`${drafts.length} media item${drafts.length === 1 ? "" : "s"} saved`);
+      setDrafts([]);
+      onRefresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save media");
     } finally {
       setBusy(false);
     }
   }
+
   async function remove(item: GalleryMedia) {
     if (!confirm(`Delete ${item.title}?`)) return;
     try {
       await deleteGalleryMedia({ data: { id: item.id } });
       toast.success("Media deleted");
       onRefresh();
-    } catch (e) {
-      toast.error((e as Error).message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete media");
     }
   }
+
+  function updateDraft(index: number, patch: Partial<Draft>) {
+    setDrafts((current) =>
+      current.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)),
+    );
+  }
+
   return (
     <section className="mt-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">Media library</h2>
           <p className="text-sm text-muted-foreground">
-            Images and videos are uploaded from this device into Supabase Storage. YouTube is the
-            only external video source allowed.
+            Add multiple local images or videos at once. Existing category cards receive new items;
+            hero media is managed separately and never replaces category gallery items.
           </p>
         </div>
-        <Button onClick={() => setDraft(blank())}>
-          <Plus />
-          Add media
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" disabled={busy}>
+            <label className="cursor-pointer">
+              <Upload /> Add multiple local files
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                  const files = event.target.files;
+                  event.currentTarget.value = "";
+                  if (files) void uploadFiles(files);
+                }}
+              />
+            </label>
+          </Button>
+          <Button
+            onClick={() =>
+              setDrafts((current) => [...current, blank(categoriesWithFallback[0]?.name)])
+            }
+          >
+            <Plus /> Add YouTube item
+          </Button>
+        </div>
       </div>
-      {draft && (
+
+      {drafts.length > 0 && (
         <div className="rounded-xl border bg-card p-5">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <Label>Title</Label>
-              <Input
-                className="mt-1"
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              />
+              <h3 className="font-semibold">Selected media preview</h3>
+              <p className="text-xs text-muted-foreground">
+                Each selected file becomes a new card; nothing is overwritten.
+              </p>
             </div>
-            <div>
-              <Label>Category</Label>
-              <Input
-                className="mt-1"
-                value={draft.category}
-                onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label>Media type</Label>
-              <select
-                className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-                value={draft.kind}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    kind: e.target.value as Draft["kind"],
-                    storage_path: e.target.value === "youtube" ? null : draft.storage_path,
-                    external_url: e.target.value === "youtube" ? draft.external_url : null,
-                  })
-                }
-              >
-                <option value="image">Local image</option>
-                <option value="video">Local video</option>
-                <option value="youtube">YouTube video</option>
-              </select>
-            </div>
-            <div>
-              <Label>Sort order</Label>
-              <Input
-                className="mt-1"
-                type="number"
-                value={draft.sort}
-                onChange={(e) => setDraft({ ...draft, sort: Number(e.target.value) })}
-              />
-            </div>
-            {draft.kind === "youtube" ? (
-              <div className="lg:col-span-2">
-                <Label>YouTube URL</Label>
-                <Input
-                  className="mt-1"
-                  value={draft.external_url ?? ""}
-                  onChange={(e) => setDraft({ ...draft, external_url: e.target.value })}
-                  placeholder="https://www.youtube.com/watch?v=…"
-                />
-              </div>
-            ) : (
-              <div className="lg:col-span-2">
-                <Button asChild variant="outline" disabled={busy}>
-                  <label className="cursor-pointer">
-                    <Upload />
-                    {draft.storage_path ? "Replace local file" : "Upload local file"}
-                    <input
-                      type="file"
-                      accept={draft.kind === "video" ? "video/*" : "image/*"}
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.currentTarget.value = "";
-                        if (file) void upload(file);
-                      }}
-                    />
-                  </label>
-                </Button>
-                {draft.storage_path && (
-                  <span className="ml-3 text-xs text-muted-foreground">
-                    Stored locally in site-media
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="lg:col-span-2">
-              <Label>Caption</Label>
-              <Textarea
-                className="mt-1"
-                rows={2}
-                value={draft.caption}
-                onChange={(e) => setDraft({ ...draft, caption: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button disabled={busy} onClick={() => void save()}>
-              <Save />
-              Save media
+            <Button variant="ghost" size="sm" onClick={() => setDrafts([])}>
+              <X /> Clear selection
             </Button>
-            <Button variant="outline" onClick={() => setDraft(null)}>
+          </div>
+          <div className="space-y-4">
+            {drafts.map((draft, index) => (
+              <div
+                key={`${draft.storage_path ?? "youtube"}-${index}`}
+                className="grid gap-4 rounded-lg border p-3 lg:grid-cols-[150px_minmax(0,1fr)]"
+              >
+                <div className="aspect-video overflow-hidden rounded-md bg-navy">
+                  {draft.kind === "image" && draft.preview && (
+                    <img
+                      src={draft.preview}
+                      alt="Selected preview"
+                      className="h-full w-full object-contain"
+                    />
+                  )}
+                  {draft.kind === "video" && draft.preview && (
+                    <video src={draft.preview} controls className="h-full w-full object-contain" />
+                  )}
+                  {draft.kind === "youtube" && (
+                    <div className="grid h-full place-items-center px-2 text-center text-xs text-gold">
+                      YouTube URL below
+                    </div>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Title">
+                    <Input
+                      value={draft.title}
+                      onChange={(event) => updateDraft(index, { title: event.target.value })}
+                    />
+                  </Field>
+                  <Field label="Category">
+                    <select
+                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                      value={draft.category}
+                      onChange={(event) => updateDraft(index, { category: event.target.value })}
+                    >
+                      {categoriesWithFallback.map((category) => (
+                        <option key={category.name} value={category.name}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Media type">
+                    <select
+                      className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                      value={draft.kind}
+                      onChange={(event) =>
+                        updateDraft(index, {
+                          kind: event.target.value as Draft["kind"],
+                          storage_path:
+                            event.target.value === "youtube" ? null : draft.storage_path,
+                          external_url:
+                            event.target.value === "youtube" ? draft.external_url : null,
+                          is_hero: event.target.value === "youtube" ? false : draft.is_hero,
+                        })
+                      }
+                    >
+                      <option value="image">Local image</option>
+                      <option value="video">Local video</option>
+                      <option value="youtube">YouTube video</option>
+                    </select>
+                  </Field>
+                  <Field label="Sort order">
+                    <Input
+                      type="number"
+                      value={draft.sort}
+                      onChange={(event) => updateDraft(index, { sort: Number(event.target.value) })}
+                    />
+                  </Field>
+                  {draft.kind === "youtube" ? (
+                    <div className="sm:col-span-2">
+                      <Field label="YouTube URL">
+                        <Input
+                          value={draft.external_url ?? ""}
+                          onChange={(event) =>
+                            updateDraft(index, { external_url: event.target.value })
+                          }
+                          placeholder="https://www.youtube.com/watch?v=…"
+                        />
+                      </Field>
+                    </div>
+                  ) : null}
+                  <div className="sm:col-span-2">
+                    <Field label="Caption">
+                      <Textarea
+                        rows={2}
+                        value={draft.caption}
+                        onChange={(event) => updateDraft(index, { caption: event.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={draft.is_active}
+                      onChange={(event) => updateDraft(index, { is_active: event.target.checked })}
+                    />{" "}
+                    Published in gallery
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={draft.kind === "youtube"}
+                      checked={draft.is_hero}
+                      onChange={(event) => updateDraft(index, { is_hero: event.target.checked })}
+                    />{" "}
+                    Use as separate Media hero
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => void saveAll()}>
+              <Save /> Save {drafts.length} item{drafts.length === 1 ? "" : "s"}
+            </Button>
+            <Button variant="outline" onClick={() => setDrafts([])}>
               Cancel
             </Button>
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border bg-muted/20 p-4">
+        <Label>Create a new category</Label>
+        <div className="mt-2 flex gap-2">
+          <Input
+            value={newCategory}
+            onChange={(event) => setNewCategory(event.target.value)}
+            placeholder="e.g. Tournaments"
+          />
+          <Button type="button" onClick={() => void createCategory()}>
+            <Plus /> Create
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          New categories immediately become available in the dropdown above and appear as their own
+          public card/filter.
+        </p>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <div key={item.id} className="overflow-hidden rounded-xl border bg-card">
             <div className="aspect-video bg-navy">
               {item.kind === "image" && item.media_url && (
-                <img src={item.media_url} alt={item.title} className="h-full w-full object-cover" />
+                <img
+                  src={item.media_url}
+                  alt={item.title}
+                  className="h-full w-full object-contain"
+                />
               )}
               {item.kind === "video" && item.media_url && (
-                <video src={item.media_url} controls className="h-full w-full object-cover" />
+                <video src={item.media_url} controls className="h-full w-full object-contain" />
               )}
               {item.kind === "youtube" && (
                 <div className="grid h-full place-items-center text-gold">YouTube video</div>
@@ -260,12 +395,12 @@ export function MediaLibrary({
             <div className="p-3">
               <p className="font-semibold">{item.title}</p>
               <p className="text-xs text-muted-foreground">
-                {item.category} · {item.kind} · {item.is_active ? "Published" : "Hidden"}
+                {item.category} · {item.kind} · {item.is_hero ? "Media hero · " : ""}
+                {item.is_active ? "Published" : "Hidden"}
               </p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => edit(item)}>
-                  <Pencil />
-                  Edit
+                  <Pencil /> Edit
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => void remove(item)}>
                   <Trash2 />
@@ -275,11 +410,20 @@ export function MediaLibrary({
           </div>
         ))}
       </div>
-      {!items.length && !draft && (
+      {!items.length && !drafts.length && (
         <div className="rounded-xl border border-dashed p-8 text-sm text-muted-foreground">
           No managed media yet. Add local images, local videos, or YouTube entries.
         </div>
       )}
     </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {children}
+    </div>
   );
 }
