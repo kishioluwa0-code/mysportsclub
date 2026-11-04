@@ -256,6 +256,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
               );
             })}
           </div>
+          <SectionGallery section={section} />
         </div>
       </section>
     );
@@ -308,6 +309,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
               </article>
             ))}
           </div>
+          <SectionGallery section={section} />
         </div>
       </section>
     );
@@ -361,6 +363,7 @@ function AboutSectionView({ section }: { section: AboutSection }) {
               </article>
             ))}
           </div>
+          <SectionGallery section={section} dark />
         </div>
       </section>
     );
@@ -393,6 +396,9 @@ function AboutSectionView({ section }: { section: AboutSection }) {
               View programmes <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
+        </div>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <SectionGallery section={section} />
         </div>
       </section>
     );
