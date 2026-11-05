@@ -182,6 +182,34 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
       <p className="text-sm text-muted-foreground">
         {app.programme} · submitted {new Date(app.created_at).toLocaleDateString()}
       </p>
+      {app.child && (
+        <div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 p-4 text-sm">
+          <p className="font-display font-bold uppercase text-primary">Child record linked</p>
+          <p className="mt-1 text-muted-foreground">
+            {app.child.full_name} · {app.child.current_school || "School not recorded"} ·{" "}
+            {app.child.current_class || "Class not recorded"}
+          </p>
+          {app.child.academic_records.length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-primary/10 pt-3">
+              <p className="font-semibold text-navy">Academic records</p>
+              {app.child.academic_records.map((record) => (
+                <div key={record.id} className="rounded-md bg-background/70 p-3">
+                  <p className="font-medium text-navy">
+                    {record.academic_year} · {record.class_level}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {record.school_name}
+                    {record.subjects ? ` · ${record.subjects}` : ""}
+                  </p>
+                  {record.result_summary && (
+                    <p className="mt-1 text-muted-foreground">{record.result_summary}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {declined ? (
         <p className="mt-6 rounded-md bg-destructive/10 p-4 text-sm">

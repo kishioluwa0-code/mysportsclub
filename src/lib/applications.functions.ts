@@ -239,7 +239,7 @@ export const getMyPortal = createServerFn({ method: "GET" })
     if (!email) throw new Error("No email on account");
     const db = await admin();
     const applicationFields =
-      "id, reference_number, programme, player_name, status, status_changed_at, created_at, guardian_name, guardian_phone, guardian_email, address, date_of_birth, medical_notes, consent";
+      "id, reference_number, programme, application_type, desired_start_term, academic_notes, child_id, player_name, status, status_changed_at, created_at, guardian_name, guardian_phone, guardian_email, address, date_of_birth, medical_notes, consent";
     const { data: linked } = await db
       .from("applications")
       .select(applicationFields)
@@ -248,11 +248,29 @@ export const getMyPortal = createServerFn({ method: "GET" })
     const apps = linked ?? [];
     if (apps.length === 0) return { approved: false, email, applications: [] };
     const ids = apps.map((a) => a.id);
+    const childIds = apps.map((a) => a.child_id).filter((id): id is string => Boolean(id));
     const { data: docs } = ids.length
       ? await db
           .from("application_documents")
           .select("id, application_id, document_type, original_filename, created_at")
           .in("application_id", ids)
+      : { data: [] };
+    const { data: children } = childIds.length
+      ? await db
+          .from("academy_children")
+          .select(
+            "id, application_id, full_name, date_of_birth, programme, current_school, current_class, status",
+          )
+          .in("id", childIds)
+      : { data: [] };
+    const { data: academicRecords } = childIds.length
+      ? await db
+          .from("child_academic_records")
+          .select(
+            "id, child_id, academic_year, school_name, class_level, subjects, result_summary, report_document_id",
+          )
+          .in("child_id", childIds)
+          .order("academic_year", { ascending: false })
       : { data: [] };
     return {
       approved: true,
@@ -268,6 +286,14 @@ export const getMyPortal = createServerFn({ method: "GET" })
         return {
           ...a,
           documents: mine,
+          child: children?.find((child) => child.id === a.child_id)
+            ? {
+                ...children.find((child) => child.id === a.child_id),
+                academic_records: (academicRecords ?? []).filter(
+                  (record) => record.child_id === a.child_id,
+                ),
+              }
+            : null,
           outstanding,
           step: Math.max(0, PROGRESS.indexOf(a.status as never)),
         };
@@ -411,6 +437,20 @@ export const submitApplication = createServerFn({ method: "POST" })
         medical_notes: z.string().max(1000).nullable(),
         motivation: z.string().max(1500).nullable(),
         consent: z.literal(true),
+        application_type: z.enum(["standard", "play_study"]),
+        desired_start_term: z.string().trim().max(80).nullable(),
+        academic_notes: z.string().trim().max(3000).nullable(),
+        academic_records: z
+          .array(
+            z.object({
+              academic_year: z.string().trim().max(40),
+              school_name: z.string().trim().max(180),
+              class_level: z.string().trim().max(80),
+              subjects: z.string().trim().max(1000).nullable(),
+              result_summary: z.string().trim().max(2000).nullable(),
+            }),
+          )
+          .max(8),
       })
       .parse(d),
   )
@@ -437,12 +477,47 @@ export const submitApplication = createServerFn({ method: "POST" })
       .eq("is_published", true)
       .maybeSingle();
     if (!prog) throw new Error("Choose a valid programme");
+    const { academic_records, ...applicationData } = data;
     const { data: row, error } = await db
       .from("applications")
-      .insert({ ...data, status: "submitted" })
+      .insert({ ...applicationData, status: "submitted" })
       .select("id, reference_number")
       .single();
     if (error || !row) throw new Error("Could not submit application");
+    if (data.parent_user_id) {
+      const { data: child, error: childError } = await db
+        .from("academy_children")
+        .upsert(
+          {
+            parent_user_id: data.parent_user_id,
+            application_id: row.id,
+            full_name: data.player_name,
+            date_of_birth: data.date_of_birth,
+            programme: data.programme,
+            current_school: data.current_school,
+            current_class: data.current_class,
+            status: "applicant",
+          },
+          { onConflict: "application_id" },
+        )
+        .select("id")
+        .single();
+      if (childError || !child)
+        throw new Error("Application saved, but the child record could not be linked");
+      const { error: linkError } = await db
+        .from("applications")
+        .update({ child_id: child.id })
+        .eq("id", row.id);
+      if (linkError) throw new Error("Application saved, but the child record could not be linked");
+      if (academic_records.length) {
+        const { error: recordsError } = await db.from("child_academic_records").upsert(
+          academic_records.map((record) => ({ ...record, child_id: child.id })),
+          { onConflict: "child_id,academic_year" },
+        );
+        if (recordsError)
+          throw new Error("Application saved, but academic records could not be linked");
+      }
+    }
     void import("./push.server").then(({ notifyAdmins }) =>
       notifyAdmins({
         title: "New academy application",

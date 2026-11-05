@@ -111,7 +111,7 @@ export const updateApplicationReview = createServerFn({ method: "POST" })
   });
 
 const applicationFields =
-  "id, reference_number, programme, player_name, date_of_birth, gender, position, current_school, current_class, guardian_name, guardian_relationship, guardian_phone, guardian_email, address, medical_notes, motivation, consent, status, status_changed_at, admin_notes, reviewer_id, parent_user_id, ai_assessment, ai_assessed_at, created_at, updated_at";
+  "id, reference_number, programme, application_type, desired_start_term, academic_notes, child_id, player_name, date_of_birth, gender, position, current_school, current_class, guardian_name, guardian_relationship, guardian_phone, guardian_email, address, medical_notes, motivation, consent, status, status_changed_at, admin_notes, reviewer_id, parent_user_id, ai_assessment, ai_assessed_at, created_at, updated_at";
 
 export const listApplications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -137,7 +137,28 @@ export const getApplication = createServerFn({ method: "POST" })
       .eq("id", data.applicationId)
       .single();
     if (error || !application) throw new Error("Application not found");
-    return application;
+    const { data: child } = application.child_id
+      ? await context.supabase
+          .from("academy_children")
+          .select(
+            "id, application_id, full_name, date_of_birth, programme, current_school, current_class, status",
+          )
+          .eq("id", application.child_id)
+          .maybeSingle()
+      : { data: null };
+    const { data: academic_records } = child
+      ? await context.supabase
+          .from("child_academic_records")
+          .select(
+            "id, child_id, academic_year, school_name, class_level, subjects, result_summary, report_document_id",
+          )
+          .eq("child_id", child.id)
+          .order("academic_year", { ascending: false })
+      : { data: [] };
+    return {
+      ...application,
+      child: child ? { ...child, academic_records: academic_records ?? [] } : null,
+    };
   });
 
 export const updateApplication = createServerFn({ method: "POST" })
@@ -146,6 +167,9 @@ export const updateApplication = createServerFn({ method: "POST" })
     z
       .object({
         applicationId: z.string().uuid(),
+        application_type: z.enum(["standard", "play_study"]),
+        desired_start_term: z.string().trim().max(80).nullable(),
+        academic_notes: z.string().trim().max(3000),
         programme: z.string().trim().min(2).max(120),
         player_name: z.string().trim().min(2).max(120),
         date_of_birth: z
@@ -166,13 +190,24 @@ export const updateApplication = createServerFn({ method: "POST" })
         status: statusSchema,
         reviewer_id: z.string().uuid().nullable(),
         admin_notes: z.string().trim().max(3000),
+        academic_records: z
+          .array(
+            z.object({
+              academic_year: z.string().trim().max(40),
+              school_name: z.string().trim().max(180),
+              class_level: z.string().trim().max(80),
+              subjects: z.string().trim().max(1000).nullable(),
+              result_summary: z.string().trim().max(2000).nullable(),
+            }),
+          )
+          .max(8),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const role = await getRole(context);
     if (role !== "admin" && role !== "owner") throw httpError(403, "Admin access required");
-    const { applicationId, ...patch } = data;
+    const { applicationId, academic_records, ...patch } = data;
     const { data: application, error } = await context.supabase
       .from("applications")
       .update({ ...patch, admin_notes: patch.admin_notes || null })
@@ -180,5 +215,28 @@ export const updateApplication = createServerFn({ method: "POST" })
       .select(applicationFields)
       .single();
     if (error || !application) throw new Error("Could not save application");
+    if (application.child_id) {
+      await context.supabase
+        .from("academy_children")
+        .update({
+          full_name: application.player_name,
+          date_of_birth: application.date_of_birth,
+          programme: application.programme,
+          current_school: application.current_school,
+          current_class: application.current_class,
+          status: application.status === "accepted" ? "active" : "applicant",
+        })
+        .eq("id", application.child_id);
+      if (academic_records.length) {
+        const { error: recordsError } = await context.supabase
+          .from("child_academic_records")
+          .upsert(
+            academic_records.map((record) => ({ ...record, child_id: application.child_id! })),
+            { onConflict: "child_id,academic_year" },
+          );
+        if (recordsError)
+          throw new Error("Application saved, but academic records could not be saved");
+      }
+    }
     return application;
   });

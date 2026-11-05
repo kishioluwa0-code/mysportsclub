@@ -270,13 +270,17 @@ export type Database = {
         Row: {
           address: string | null
           admin_notes: string | null
+          application_type: string
+          academic_notes: string | null
           ai_assessed_at: string | null
           ai_assessment: Json | null
           consent: boolean
           created_at: string
+          child_id: string | null
           current_class: string | null
           current_school: string | null
           date_of_birth: string | null
+          desired_start_term: string | null
           gender: string | null
           guardian_email: string | null
           guardian_name: string
@@ -299,13 +303,17 @@ export type Database = {
         Insert: {
           address?: string | null
           admin_notes?: string | null
+          application_type?: string
+          academic_notes?: string | null
           ai_assessed_at?: string | null
           ai_assessment?: Json | null
           consent?: boolean
           created_at?: string
+          child_id?: string | null
           current_class?: string | null
           current_school?: string | null
           date_of_birth?: string | null
+          desired_start_term?: string | null
           gender?: string | null
           guardian_email?: string | null
           guardian_name: string
@@ -356,6 +364,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "applications_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "academy_children"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "applications_reviewer_id_fkey"
             columns: ["reviewer_id"]
             isOneToOne: false
@@ -363,6 +378,84 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      academy_children: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          current_class: string | null
+          current_school: string | null
+          date_of_birth: string | null
+          full_name: string
+          id: string
+          parent_user_id: string
+          programme: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          current_class?: string | null
+          current_school?: string | null
+          date_of_birth?: string | null
+          full_name: string
+          id?: string
+          parent_user_id: string
+          programme: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          current_class?: string | null
+          current_school?: string | null
+          date_of_birth?: string | null
+          full_name?: string
+          id?: string
+          parent_user_id?: string
+          programme?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      child_academic_records: {
+        Row: {
+          academic_year: string
+          class_level: string
+          child_id: string
+          created_at: string
+          id: string
+          report_document_id: string | null
+          result_summary: string | null
+          school_name: string
+          subjects: string | null
+        }
+        Insert: {
+          academic_year: string
+          class_level: string
+          child_id: string
+          created_at?: string
+          id?: string
+          report_document_id?: string | null
+          result_summary?: string | null
+          school_name: string
+          subjects?: string | null
+        }
+        Update: {
+          academic_year?: string
+          class_level?: string
+          child_id?: string
+          created_at?: string
+          id?: string
+          report_document_id?: string | null
+          result_summary?: string | null
+          school_name?: string
+          subjects?: string | null
+        }
+        Relationships: []
       }
       contact_locations: {
         Row: {
