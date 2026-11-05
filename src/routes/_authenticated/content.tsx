@@ -238,6 +238,7 @@ function ContentAdminPage() {
         <MediaLibrary
           items={q.data?.gallery ?? []}
           categories={q.data?.categories ?? []}
+          heroSettings={q.data?.gallery_hero}
           onRefresh={refresh}
         />
       )}

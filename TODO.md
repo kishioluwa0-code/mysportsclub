@@ -7,6 +7,13 @@
 - [x] News article sharing metadata prefers the configured social image, includes title/description/image Open Graph and Twitter metadata, and passes the thumbnail into the copy/native share actions.
 - [x] News and blog layouts use tighter mobile-safe padding, wrapping share controls, and smaller mobile headlines to prevent overflow and cramped spacing.
 
+## Media page controls and gallery layout
+
+- [x] The dashboard has a clearly labelled Media hero banner editor where staff can change the hero eyebrow, heading, description, CTA label, and selected/uploaded hero image.
+- [x] The public Media page uses the saved hero banner text and selected image instead of hardcoded copy or an automatic media-bucket fallback.
+- [x] Media cards display three to four cards per row on larger screens with compact, consistent card proportions.
+- [x] Media filtering supports progressive loading with a Load more button, and the page provides a visible back-to-top control after scrolling.
+
 ## Parent account at application start
 
 - [ ] The first application step lets a parent create an account or sign in immediately.

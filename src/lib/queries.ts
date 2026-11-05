@@ -1,6 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getPlayer, getPlayers, getProgramme, getProgrammes } from "./public.functions";
-import { getGalleryMedia, getNews, getNewsArticle, getSplashSlides } from "./content.functions";
+import {
+  getGalleryHeroSettings,
+  getGalleryMedia,
+  getNews,
+  getNewsArticle,
+  getSplashSlides,
+} from "./content.functions";
 
 export const programmesQuery = queryOptions({
   queryKey: ["programmes"],
@@ -27,4 +33,8 @@ export const splashSlidesQuery = queryOptions({
 export const galleryMediaQuery = queryOptions({
   queryKey: ["gallery-media"],
   queryFn: () => getGalleryMedia().catch(() => []),
+});
+export const galleryHeroQuery = queryOptions({
+  queryKey: ["gallery-hero"],
+  queryFn: () => getGalleryHeroSettings(),
 });

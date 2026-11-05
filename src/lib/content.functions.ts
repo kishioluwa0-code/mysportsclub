@@ -103,6 +103,18 @@ export type GalleryMedia = {
   media_url: string | null;
   created_at: string;
 };
+export type GalleryHeroSettings = {
+  eyebrow: string;
+  title: string;
+  body: string;
+  cta: string;
+};
+export const DEFAULT_GALLERY_HERO: GalleryHeroSettings = {
+  eyebrow: "Media",
+  title: "Matchday & Campus Gallery",
+  body: "Staff managed local images and videos, plus approved YouTube highlights. Select any item to open the lightbox.",
+  cta: "Explore Gallery",
+};
 
 function youtubeId(url: string | null | undefined) {
   if (!url) return null;
@@ -312,7 +324,7 @@ export const listContentAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context);
-    const [s, n, c, f, t, g] = await Promise.all([
+    const [s, n, c, f, t, g, hero] = await Promise.all([
       (context.supabase as any).from("splash_slides").select("*").order("sort").limit(100),
       (context.supabase as any)
         .from("news_posts")
@@ -340,8 +352,13 @@ export const listContentAdmin = createServerFn({ method: "GET" })
         .order("sort")
         .order("created_at", { ascending: false })
         .limit(200),
+      (context.supabase as any)
+        .from("site_settings")
+        .select("gallery_hero_eyebrow,gallery_hero_title,gallery_hero_body,gallery_hero_cta")
+        .eq("id", 1)
+        .maybeSingle(),
     ]);
-    if (s.error || n.error || c.error || f.error || t.error || g.error)
+    if (s.error || n.error || c.error || f.error || t.error || g.error || hero.error)
       throw new Error("Could not load content manager data");
     const slides = s.data ?? [];
     const newsRows = n.data ?? [];
@@ -364,7 +381,80 @@ export const listContentAdmin = createServerFn({ method: "GET" })
       feeds: hydrateSocialFeedRows(f.data ?? [], feedItems ?? []),
       tags: t.data ?? [],
       gallery: await hydrateGallery(g.data ?? []),
+      gallery_hero: {
+        ...DEFAULT_GALLERY_HERO,
+        eyebrow: hero.data?.gallery_hero_eyebrow || DEFAULT_GALLERY_HERO.eyebrow,
+        title: hero.data?.gallery_hero_title || DEFAULT_GALLERY_HERO.title,
+        body: hero.data?.gallery_hero_body || DEFAULT_GALLERY_HERO.body,
+        cta: hero.data?.gallery_hero_cta || DEFAULT_GALLERY_HERO.cta,
+      },
     };
+  });
+
+export const getGalleryHeroSettings = createServerFn({ method: "GET" }).handler(
+  async (): Promise<GalleryHeroSettings> => {
+    const { data } = await (publicClient() as any)
+      .from("site_settings")
+      .select("gallery_hero_eyebrow,gallery_hero_title,gallery_hero_body,gallery_hero_cta")
+      .eq("id", 1)
+      .maybeSingle();
+    return {
+      ...DEFAULT_GALLERY_HERO,
+      eyebrow: data?.gallery_hero_eyebrow || DEFAULT_GALLERY_HERO.eyebrow,
+      title: data?.gallery_hero_title || DEFAULT_GALLERY_HERO.title,
+      body: data?.gallery_hero_body || DEFAULT_GALLERY_HERO.body,
+      cta: data?.gallery_hero_cta || DEFAULT_GALLERY_HERO.cta,
+    };
+  },
+);
+
+export const saveGalleryHeroSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        eyebrow: z.string().trim().min(2).max(80),
+        title: z.string().trim().min(2).max(160),
+        body: z.string().trim().min(2).max(500),
+        cta: z.string().trim().min(2).max(60),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { error } = await (context.supabase as any)
+      .from("site_settings")
+      .update({
+        gallery_hero_eyebrow: data.eyebrow,
+        gallery_hero_title: data.title,
+        gallery_hero_body: data.body,
+        gallery_hero_cta: data.cta,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+    if (error) throw new Error("Could not save Media hero banner copy");
+    return { ok: true };
+  });
+
+export const setGalleryHeroMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid().nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const clear = await (context.supabase as any)
+      .from("gallery_media")
+      .update({ is_hero: false })
+      .eq("is_hero", true);
+    if (clear.error) throw new Error("Could not clear the current Media hero");
+    if (data.id) {
+      const selected = await (context.supabase as any)
+        .from("gallery_media")
+        .update({ is_hero: true })
+        .eq("id", data.id)
+        .eq("kind", "image");
+      if (selected.error) throw new Error("Could not select the Media hero image");
+    }
+    return { ok: true };
   });
 
 async function hydrateGallery(rows: any[]): Promise<GalleryMedia[]> {
@@ -417,13 +507,14 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
     const extension =
       data.filename.match(/\.[a-z0-9]{1,8}$/i)?.[0].toLowerCase() ??
       (data.mimeType.startsWith("video/") ? ".mp4" : ".jpg");
-    const base = (data.seoName || data.purpose)
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || data.purpose;
+    const base =
+      (data.seoName || data.purpose)
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || data.purpose;
     const { data: existing } = await (context.supabase as any)
       .from("gallery_media")
       .select("storage_path")
@@ -431,7 +522,9 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
       .limit(1000);
     const used = new Set(
       (existing ?? [])
-        .map((row: { storage_path?: string | null }) => row.storage_path?.match(/-buruj(\d+)\./)?.[1])
+        .map(
+          (row: { storage_path?: string | null }) => row.storage_path?.match(/-buruj(\d+)\./)?.[1],
+        )
         .filter(Boolean),
     );
     let sequence = 1;
@@ -795,10 +888,15 @@ export const saveGalleryMedia = createServerFn({ method: "POST" })
       throw new Error("Local image and video media needs an uploaded file only");
     const { id, ...row } = data;
     const result = id
-      ? await (context.supabase as any).from("gallery_media").update(row).eq("id", id)
-      : await (context.supabase as any).from("gallery_media").insert(row);
+      ? await (context.supabase as any)
+          .from("gallery_media")
+          .update(row)
+          .eq("id", id)
+          .select("id")
+          .maybeSingle()
+      : await (context.supabase as any).from("gallery_media").insert(row).select("id").single();
     if (result.error) throw new Error(result.error.message || "Could not save gallery media");
-    return { ok: true };
+    return { ok: true, id: result.data?.id ?? id ?? null };
   });
 
 export const deleteGalleryMedia = createServerFn({ method: "POST" })

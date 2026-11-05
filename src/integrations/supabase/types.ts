@@ -1417,6 +1417,10 @@ export type Database = {
           facebook: string | null
           footer_bg: string
           footer_fg: string
+          gallery_hero_body: string
+          gallery_hero_cta: string
+          gallery_hero_eyebrow: string
+          gallery_hero_title: string
           header_bg: string
           header_fg: string
           id: number
@@ -1435,6 +1439,10 @@ export type Database = {
           facebook?: string | null
           footer_bg?: string
           footer_fg?: string
+          gallery_hero_body?: string
+          gallery_hero_cta?: string
+          gallery_hero_eyebrow?: string
+          gallery_hero_title?: string
           header_bg?: string
           header_fg?: string
           id?: number
@@ -1453,6 +1461,10 @@ export type Database = {
           facebook?: string | null
           footer_bg?: string
           footer_fg?: string
+          gallery_hero_body?: string
+          gallery_hero_cta?: string
+          gallery_hero_eyebrow?: string
+          gallery_hero_title?: string
           header_bg?: string
           header_fg?: string
           id?: number

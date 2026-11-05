@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,10 @@ import {
   deleteGalleryMedia,
   requestCmsUpload,
   saveCategory,
+  saveGalleryHeroSettings,
   saveGalleryMedia,
+  setGalleryHeroMedia,
+  type GalleryHeroSettings,
   type GalleryMedia,
 } from "@/lib/content.functions";
 
@@ -47,16 +50,28 @@ const blank = (category = "Academy"): Draft => ({
 export function MediaLibrary({
   items,
   categories,
+  heroSettings,
   onRefresh,
 }: {
   items: GalleryMedia[];
   categories: Category[];
+  heroSettings: GalleryHeroSettings | undefined;
   onRefresh: () => void;
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [newCategory, setNewCategory] = useState("");
+  const [heroCopy, setHeroCopy] = useState<GalleryHeroSettings>({
+    eyebrow: "Media",
+    title: "Matchday & Campus Gallery",
+    body: "Staff managed local images and videos, plus approved YouTube highlights. Select any item to open the lightbox.",
+    cta: "Explore Gallery",
+  });
+  const [heroBusy, setHeroBusy] = useState(false);
+  useEffect(() => {
+    if (heroSettings) setHeroCopy(heroSettings);
+  }, [heroSettings]);
 
   const categoriesWithFallback = [
     ...new Map(
@@ -185,6 +200,67 @@ export function MediaLibrary({
     );
   }
 
+  async function saveHeroCopy() {
+    setHeroBusy(true);
+    try {
+      await saveGalleryHeroSettings({ data: heroCopy });
+      toast.success("Media hero banner text saved");
+      onRefresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save Media hero text");
+    } finally {
+      setHeroBusy(false);
+    }
+  }
+
+  async function chooseHero(id: string | null) {
+    setHeroBusy(true);
+    try {
+      await setGalleryHeroMedia({ data: { id } });
+      toast.success(id ? "Media hero image selected" : "Media hero image cleared");
+      onRefresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update Media hero image");
+    } finally {
+      setHeroBusy(false);
+    }
+  }
+
+  async function uploadHero(file: File) {
+    setHeroBusy(true);
+    try {
+      const upload = await requestCmsUpload({
+        data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
+      });
+      const { error } = await supabase.storage
+        .from(upload.bucket)
+        .uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+      if (error) throw error;
+      const saved = await saveGalleryMedia({
+        data: {
+          title: "Media hero banner",
+          caption: "Featured Media page banner",
+          category: "Media Hero",
+          kind: "image",
+          storage_path: upload.path,
+          external_url: null,
+          mime_type: file.type,
+          sort: 0,
+          is_active: true,
+          is_hero: false,
+        },
+      });
+      if (!saved.id) throw new Error("The uploaded hero image could not be saved");
+      await setGalleryHeroMedia({ data: { id: saved.id } });
+      toast.success("New Media hero image uploaded and selected");
+      onRefresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload Media hero image");
+    } finally {
+      setHeroBusy(false);
+    }
+  }
+
   return (
     <section className="mt-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -198,6 +274,104 @@ export function MediaLibrary({
         <Button onClick={() => setDrafts((current) => (current.length ? current : [blank()]))}>
           <Plus /> Add new gallery items
         </Button>
+      </div>
+
+      <div className="rounded-2xl border-2 border-primary/20 bg-primary/5 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              Media page hero banner
+            </p>
+            <h3 className="mt-1 text-xl font-bold">Control the banner text and image here</h3>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              This editor controls the large banner at the top of the public Media page. The
+              selected image is kept separate from the gallery cards.
+            </p>
+          </div>
+          <Button type="button" disabled={heroBusy} onClick={() => void saveHeroCopy()}>
+            <Save /> Save hero text
+          </Button>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(260px,0.9fr)]">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Eyebrow">
+              <Input
+                value={heroCopy.eyebrow}
+                onChange={(e) => setHeroCopy((x) => ({ ...x, eyebrow: e.target.value }))}
+              />
+            </Field>
+            <Field label="CTA label">
+              <Input
+                value={heroCopy.cta}
+                onChange={(e) => setHeroCopy((x) => ({ ...x, cta: e.target.value }))}
+              />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Heading">
+                <Input
+                  value={heroCopy.title}
+                  onChange={(e) => setHeroCopy((x) => ({ ...x, title: e.target.value }))}
+                />
+              </Field>
+            </div>
+            <div className="sm:col-span-2">
+              <Field label="Description">
+                <Textarea
+                  rows={3}
+                  value={heroCopy.body}
+                  onChange={(e) => setHeroCopy((x) => ({ ...x, body: e.target.value }))}
+                />
+              </Field>
+            </div>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <Label>Hero image</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Choose an existing image or upload a new one.
+                </p>
+              </div>
+              <Button asChild size="sm" variant="outline" disabled={heroBusy}>
+                <label className="cursor-pointer">
+                  <Upload /> Upload image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (file) void uploadHero(file);
+                    }}
+                  />
+                </label>
+              </Button>
+            </div>
+            <select
+              className="mt-3 h-10 w-full rounded-md border bg-background px-3 text-sm"
+              value={items.find((item) => item.is_hero)?.id ?? ""}
+              onChange={(e) => void chooseHero(e.target.value || null)}
+              disabled={heroBusy}
+            >
+              <option value="">Use default academy image</option>
+              {items
+                .filter((item) => item.kind === "image" && item.media_url)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} · {item.category}
+                  </option>
+                ))}
+            </select>
+            {items.find((item) => item.is_hero && item.media_url)?.media_url && (
+              <img
+                src={items.find((item) => item.is_hero)?.media_url ?? ""}
+                alt="Current Media hero preview"
+                className="mt-3 aspect-[1.8] w-full rounded-lg object-cover"
+              />
+            )}
+          </div>
+        </div>
       </div>
 
       {drafts.length > 0 && (

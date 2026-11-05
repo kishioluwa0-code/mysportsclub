@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { ArrowUp } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { NewsList } from "@/components/site/NewsList";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
-import { galleryMediaQuery, newsQuery } from "@/lib/queries";
+import { galleryHeroQuery, galleryMediaQuery, newsQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import training from "@/assets/hero-training.jpg";
 import study from "@/assets/hero-study.jpg";
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/gallery")({
     Promise.all([
       context.queryClient.ensureQueryData(newsQuery),
       context.queryClient.ensureQueryData(galleryMediaQuery),
+      context.queryClient.ensureQueryData(galleryHeroQuery),
     ]),
   errorComponent: () => (
     <p className="p-10 text-center">We couldn&apos;t load media. Please refresh.</p>
@@ -70,13 +72,14 @@ const FALLBACK: LightboxItem[] = [
 function Gallery() {
   const { data: news } = useSuspenseQuery(newsQuery);
   const { data: managed } = useSuspenseQuery(galleryMediaQuery);
+  const { data: heroCopy } = useSuspenseQuery(galleryHeroQuery);
   const [cat, setCat] = useState("All");
   const [active, setActive] = useState<LightboxItem | null>(null);
+  const [visibleCount, setVisibleCount] = useState(12);
+  const [showTop, setShowTop] = useState(false);
 
   const galleryItems = managed.filter((item) => !item.is_hero);
-  const media = (
-    galleryItems.length ? galleryItems : managed.length ? managed : FALLBACK
-  ) as LightboxItem[];
+  const media = (galleryItems.length ? galleryItems : FALLBACK) as LightboxItem[];
   const cats = useMemo(
     () => [
       "All",
@@ -87,6 +90,16 @@ function Gallery() {
   const shown = media.filter(
     (item) => cat === "All" || ((item as (typeof managed)[number]).category || "Academy") === cat,
   );
+  const visible = shown.slice(0, visibleCount);
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [cat]);
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 520);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const open = (item: LightboxItem) => setActive(item);
   const move = (direction: number) => {
@@ -95,7 +108,9 @@ function Gallery() {
     setActive(shown[(index + direction + shown.length) % shown.length] || null);
   };
 
-  const managedHero = managed.find((item) => item.is_hero && item.media_url);
+  const managedHero = managed.find(
+    (item) => item.is_hero && item.kind === "image" && item.media_url,
+  );
   const heroImage = managedHero?.media_url || training;
 
   return (
@@ -114,24 +129,20 @@ function Gallery() {
               <div className="flex max-w-xl flex-col justify-center">
                 <div className="mb-4 inline-flex w-fit items-center gap-3 text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
                   <span className="h-px w-8 bg-gold" />
-                  Media
+                  {heroCopy.eyebrow}
                 </div>
 
                 <h1 className="font-display text-5xl font-black uppercase leading-[0.95] tracking-[-0.04em] text-white sm:text-6xl lg:text-[5rem]">
-                  Matchday &amp;
-                  <span className="block">Campus Gallery</span>
+                  {heroCopy.title}
                 </h1>
 
-                <p className="mt-6 max-w-md text-lg text-white/80">
-                  Staff managed local images and videos, plus approved YouTube highlights. Select
-                  any item to open the lightbox.
-                </p>
+                <p className="mt-6 max-w-md text-lg text-white/80">{heroCopy.body}</p>
 
                 <a
                   href="#gallery-grid"
                   className="mt-8 inline-flex w-fit items-center justify-center rounded-lg border border-gold bg-gold px-5 py-3 font-display text-base font-black uppercase tracking-wide text-[#071b39] transition hover:brightness-95"
                 >
-                  Explore Gallery
+                  {heroCopy.cta}
                   <span aria-hidden="true" className="ml-2 text-lg">
                     →
                   </span>
@@ -187,10 +198,10 @@ function Gallery() {
             </div>
           </div>
 
-          <div className="mt-8 grid gap-6 sm:grid-cols-2">
-            {shown.map((item, i) => (
-              <div key={item.id} className="group relative overflow-hidden rounded-[20px]">
-                <div className="aspect-[1.65] overflow-hidden rounded-[20px] ring-1 ring-black/5">
+          <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+            {visible.map((item, i) => (
+              <div key={item.id} className="group relative overflow-hidden rounded-2xl">
+                <div className="aspect-[1.15] overflow-hidden rounded-2xl ring-1 ring-black/5 sm:aspect-[1.2]">
                   <MediaThumb item={item} onClick={() => open(item)} />
                 </div>
                 {i === 0 && (
@@ -199,6 +210,17 @@ function Gallery() {
               </div>
             ))}
           </div>
+          {shown.length > visible.length && (
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((count) => count + 12)}
+                className="rounded-lg bg-[#0b2148] px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.12em] text-white shadow-sm transition hover:bg-[#0d2e66]"
+              >
+                Load more media
+              </button>
+            </div>
+          )}
 
           {!shown.length && (
             <p className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
@@ -243,6 +265,16 @@ function Gallery() {
         onPrevious={shown.length > 1 ? () => move(-1) : undefined}
         onNext={shown.length > 1 ? () => move(1) : undefined}
       />
+      {showTop && (
+        <button
+          type="button"
+          aria-label="Scroll to top"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="fixed bottom-5 right-5 z-40 grid h-11 w-11 place-items-center rounded-full bg-[#0b2148] text-white shadow-lg transition hover:bg-[#0d2e66]"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      )}
     </>
   );
 }
