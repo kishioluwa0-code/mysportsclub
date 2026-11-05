@@ -114,8 +114,8 @@ function NewsPage() {
         />
 
         {/* Masthead */}
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 border-b-4 border-navy pb-3">
-          <h1 className="truncate text-5xl font-extrabold uppercase leading-none text-navy sm:text-7xl">
+        <div className="mt-5 grid grid-cols-1 items-end gap-2 border-b-4 border-navy pb-3 sm:mt-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+          <h1 className="text-4xl font-extrabold uppercase leading-none text-navy sm:text-7xl">
             Buruj News
           </h1>
           <p className="hidden text-right text-sm text-muted-foreground sm:block">
@@ -158,7 +158,7 @@ function NewsPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" />
                   <div className="absolute bottom-0 p-5 text-navy-foreground sm:p-8">
                     <Meta n={lead} light />
-                    <h2 className="mt-2 text-3xl font-extrabold uppercase leading-tight sm:text-5xl">
+                    <h2 className="mt-2 text-2xl font-extrabold uppercase leading-tight sm:text-5xl">
                       {lead.title}
                     </h2>
                     {lead.excerpt && (

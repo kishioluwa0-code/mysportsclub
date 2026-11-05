@@ -96,7 +96,7 @@ function Gallery() {
   };
 
   const managedHero = managed.find((item) => item.is_hero && item.media_url);
-  const heroImage = managedHero?.media_url || shown[0]?.media_url || training;
+  const heroImage = managedHero?.media_url || training;
 
   return (
     <>

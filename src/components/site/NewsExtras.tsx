@@ -21,14 +21,27 @@ function XIcon({ className }: { className?: string }) {
 }
 
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]!);
+  return value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]!,
+  );
 }
 
 function absoluteUrl(value: string) {
   try {
-    return new URL(value, typeof window === "undefined" ? SITE_URL || "https://example.invalid" : window.location.origin).toString();
+    return new URL(
+      value,
+      typeof window === "undefined"
+        ? SITE_URL || "https://example.invalid"
+        : window.location.origin,
+    ).toString();
   } catch {
     return value;
   }
@@ -57,10 +70,26 @@ export function ShareBar({
   const description = excerpt?.trim() || "News from Buruj Sports Academy.";
   const shareText = [title, description, shareUrl].filter(Boolean).join("\n\n");
   const links = [
-    { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(shareText)}`, icon: MessageCircle },
-    { label: "X", href: `https://twitter.com/intent/tweet?text=${t}&url=${u}&hashtags=BurujSportsAcademy`, icon: XIcon },
-    { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}`, icon: Facebook },
-    { label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`, icon: Linkedin },
+    {
+      label: "WhatsApp",
+      href: `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+      icon: MessageCircle,
+    },
+    {
+      label: "X",
+      href: `https://twitter.com/intent/tweet?text=${t}&url=${u}&hashtags=BurujSportsAcademy`,
+      icon: XIcon,
+    },
+    {
+      label: "Facebook",
+      href: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+      icon: Facebook,
+    },
+    {
+      label: "LinkedIn",
+      href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
+      icon: Linkedin,
+    },
   ];
 
   async function copy() {
@@ -82,7 +111,11 @@ export function ShareBar({
         await navigator.clipboard.writeText(shareText);
       }
       setCopied(true);
-      toast.success(imageUrl ? "Story title, excerpt, thumbnail and link copied" : "Story title, excerpt and link copied");
+      toast.success(
+        imageUrl
+          ? "Story title, excerpt, thumbnail and link copied"
+          : "Story title, excerpt and link copied",
+      );
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       try {
@@ -111,17 +144,38 @@ export function ShareBar({
   const btn =
     "grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-card text-navy transition-colors hover:bg-navy hover:text-navy-foreground";
   return (
-    <div className={cn("flex items-center gap-2", vertical && "flex-col", className)}>
-      {!vertical && <span className="mr-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Share</span>}
+    <div className={cn("flex flex-wrap items-center gap-2", vertical && "flex-col", className)}>
+      {!vertical && (
+        <span className="mr-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          Share
+        </span>
+      )}
       {links.map((link) => (
-        <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={`Share on ${link.label}`} className={btn}>
+        <a
+          key={link.label}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Share on ${link.label}`}
+          className={btn}
+        >
           <link.icon className="h-4 w-4" />
         </a>
       ))}
-      <button type="button" onClick={() => void copy()} aria-label="Copy story with title, excerpt, thumbnail and link" className={btn}>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label="Copy story with title, excerpt, thumbnail and link"
+        className={btn}
+      >
         {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
       </button>
-      <button type="button" onClick={() => void native()} aria-label="More sharing options" className={cn(btn, "md:hidden")}>
+      <button
+        type="button"
+        onClick={() => void native()}
+        aria-label="More sharing options"
+        className={cn(btn, "md:hidden")}
+      >
         <Share2 className="h-4 w-4" />
       </button>
     </div>
@@ -165,16 +219,39 @@ export function AdSlot({
     }
   }, [slot]);
   const size =
-    format === "leaderboard" ? "min-h-[90px]" : format === "rectangle" ? "min-h-[250px]" : "min-h-[120px]";
+    format === "leaderboard"
+      ? "min-h-[90px]"
+      : format === "rectangle"
+        ? "min-h-[250px]"
+        : "min-h-[120px]";
   return (
     <div className={cn("w-full", className)}>
-      <p className="mb-1 text-center text-[10px] uppercase tracking-widest text-muted-foreground">Advertisement</p>
+      <p className="mb-1 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
+        Advertisement
+      </p>
       {ADS_CLIENT && slot ? (
-        <ins ref={ref} className={cn("adsbygoogle block", size, !ready && "bg-muted")} data-ad-client={ADS_CLIENT} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true" />
+        <ins
+          ref={ref}
+          className={cn("adsbygoogle block", size, !ready && "bg-muted")}
+          data-ad-client={ADS_CLIENT}
+          data-ad-slot={slot}
+          data-ad-format="auto"
+          data-full-width-responsive="true"
+        />
       ) : (
-        <Link to="/admissions" className={cn("flex flex-col items-center justify-center gap-1 rounded border border-dashed bg-secondary px-4 py-4 text-center", size)}>
-          <span className="font-display text-lg font-extrabold uppercase text-navy">Trials & admissions open</span>
-          <span className="text-sm text-muted-foreground">Join Buruj Sports Academy — apply today</span>
+        <Link
+          to="/admissions"
+          className={cn(
+            "flex flex-col items-center justify-center gap-1 rounded border border-dashed bg-secondary px-4 py-4 text-center",
+            size,
+          )}
+        >
+          <span className="font-display text-lg font-extrabold uppercase text-navy">
+            Trials & admissions open
+          </span>
+          <span className="text-sm text-muted-foreground">
+            Join Buruj Sports Academy — apply today
+          </span>
         </Link>
       )}
     </div>

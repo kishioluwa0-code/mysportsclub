@@ -113,6 +113,9 @@ export type Database = {
           id: string
           image_alt: string | null
           image_path: string | null
+          hero_autoplay: boolean
+          hero_media_kind: string
+          hero_video_path: string | null
           is_active: boolean
           layout: string
           section_key: string
@@ -132,6 +135,9 @@ export type Database = {
           id?: string
           image_alt?: string | null
           image_path?: string | null
+          hero_autoplay?: boolean
+          hero_media_kind?: string
+          hero_video_path?: string | null
           is_active?: boolean
           layout?: string
           section_key: string
@@ -151,6 +157,9 @@ export type Database = {
           id?: string
           image_alt?: string | null
           image_path?: string | null
+          hero_autoplay?: boolean
+          hero_media_kind?: string
+          hero_video_path?: string | null
           is_active?: boolean
           layout?: string
           section_key?: string

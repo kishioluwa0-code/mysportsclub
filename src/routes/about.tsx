@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -86,6 +87,23 @@ function Eyebrow({ children, light = false }: { children: string | null; light?:
 
 function AboutSectionView({ section }: { section: AboutSection }) {
   const image = section.image_url || fallbackImage(section);
+  const heroImages = [image, ...(section.gallery ?? []).map((item) => item.image_url)].filter(
+    Boolean,
+  ) as string[];
+  const [heroIndex, setHeroIndex] = useState(0);
+  useEffect(() => {
+    if (
+      section.hero_media_kind !== "slider" ||
+      heroImages.length < 2 ||
+      section.hero_autoplay === false
+    )
+      return;
+    const timer = window.setInterval(
+      () => setHeroIndex((current) => (current + 1) % heroImages.length),
+      6500,
+    );
+    return () => window.clearInterval(timer);
+  }, [section.hero_media_kind, section.hero_autoplay, heroImages.length]);
   const content = (
     <div
       className="prose prose-sm max-w-none prose-headings:font-display prose-headings:text-inherit prose-p:text-inherit prose-strong:text-inherit prose-li:text-inherit"
@@ -96,13 +114,27 @@ function AboutSectionView({ section }: { section: AboutSection }) {
   if (section.section_key === "hero" || section.layout === "hero") {
     return (
       <section className="relative isolate flex min-h-[360px] scroll-mt-20 items-center overflow-hidden bg-[#061a36] text-white sm:min-h-[390px] lg:min-h-[420px]">
-        {image && (
-          <img
-            src={image}
-            alt={section.image_alt || "Buruj Sports Academy campus"}
+        {section.hero_media_kind === "video" && section.hero_video_url ? (
+          <video
+            key={section.hero_video_url}
+            src={section.hero_video_url}
+            autoPlay={section.hero_autoplay}
+            muted
+            loop
+            playsInline
             className="about-hero-image absolute inset-0 -z-20 h-full w-full object-cover object-center"
+            aria-label={section.image_alt || "Buruj Sports Academy campus"}
           />
-        )}
+        ) : section.hero_media_kind !== "none" && heroImages.length ? (
+          heroImages.map((src, index) => (
+            <img
+              key={`${src}-${index}`}
+              src={src}
+              alt={section.image_alt || "Buruj Sports Academy campus"}
+              className={`about-hero-image absolute inset-0 -z-20 h-full w-full object-cover object-center transition-opacity duration-1000 ${index === heroIndex ? "opacity-100" : "opacity-0"}`}
+            />
+          ))
+        ) : null}
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#03152e]/90 via-[#061a36]/60 to-[#061a36]/5" />
         <div className="absolute inset-y-0 right-[-6%] -z-10 w-[19%] skew-x-[-24deg] bg-[#f7bd19]/75" />
         <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:py-14">

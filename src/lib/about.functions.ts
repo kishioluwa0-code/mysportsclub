@@ -18,6 +18,10 @@ export type AboutSection = {
   image_path: string | null;
   image_alt: string | null;
   image_url: string | null;
+  hero_media_kind: "image" | "slider" | "video" | "none";
+  hero_video_path: string | null;
+  hero_video_url: string | null;
+  hero_autoplay: boolean;
   bg_color: string;
   text_color: string;
   accent_color: string;
@@ -96,7 +100,7 @@ async function hydrate(rows: any[]): Promise<AboutSection[]> {
     Array.isArray(row.card_media_paths) ? row.card_media_paths : [],
   );
   const urls = await signImages([
-    ...rows.map((row) => row.image_path),
+    ...rows.flatMap((row) => [row.image_path, row.hero_video_path]),
     ...media.map((row: any) => row.storage_path),
     ...cardPaths,
   ]);
@@ -109,6 +113,7 @@ async function hydrate(rows: any[]): Promise<AboutSection[]> {
     ...row,
     body_html: cleanHtml(row.body_html ?? ""),
     image_url: row.image_path ? (urls.get(row.image_path) ?? null) : null,
+    hero_video_url: row.hero_video_path ? (urls.get(row.hero_video_path) ?? null) : null,
     gallery: bySection.get(row.id) ?? [],
     card_media_paths: Array.isArray(row.card_media_paths) ? row.card_media_paths : [],
     card_media_urls: (Array.isArray(row.card_media_paths) ? row.card_media_paths : [])
@@ -167,6 +172,9 @@ export const saveAboutSection = createServerFn({ method: "POST" })
         body_html: z.string().max(100000),
         image_path: path,
         image_alt: z.string().trim().max(180).nullable().optional(),
+        hero_media_kind: z.enum(["image", "slider", "video", "none"]).default("image"),
+        hero_video_path: path,
+        hero_autoplay: z.boolean().default(true),
         bg_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         text_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),

@@ -30,6 +30,10 @@ function blank(): Partial<AboutSection> {
     accent_color: "#e7b93e",
     is_active: true,
     image_url: null,
+    hero_media_kind: "image",
+    hero_video_path: null,
+    hero_video_url: null,
+    hero_autoplay: true,
     gallery: [],
     card_media_paths: [],
     card_media_urls: [],
@@ -206,6 +210,29 @@ function AboutEditor({
       setBusy(false);
     }
   }
+  async function uploadHeroVideo(file: File) {
+    setBusy(true);
+    try {
+      const r = await requestCmsUpload({
+        data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "about" },
+      });
+      const { error } = await supabase.storage
+        .from(r.bucket)
+        .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+      if (error) throw error;
+      setS((x) => ({
+        ...x,
+        hero_media_kind: "video",
+        hero_video_path: r.path,
+        hero_video_url: URL.createObjectURL(file),
+      }));
+      toast.success("About hero video uploaded");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function uploadGallery(files: FileList | File[]) {
     if (!s.id) {
       toast.error("Save this About section before adding additional images");
@@ -266,6 +293,9 @@ function AboutEditor({
           title: s.title || "Untitled section",
           body_html: s.body_html || "",
           image_path: s.image_path || null,
+          hero_media_kind: (s.hero_media_kind || "image") as "image" | "slider" | "video" | "none",
+          hero_video_path: s.hero_video_path || null,
+          hero_autoplay: s.hero_autoplay ?? true,
           image_alt: s.image_alt || null,
           bg_color: s.bg_color || "#ffffff",
           text_color: s.text_color || "#0b1f3a",
@@ -392,6 +422,64 @@ function AboutEditor({
           </div>
         )}
       </div>
+      {s.section_key === "hero" && (
+        <div className="mt-5 rounded-xl border bg-muted/20 p-4">
+          <Label>Hero background media</Label>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Choose one uploaded image, rotate the additional About images as a slider, or use a
+            muted looping video.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Display mode">
+              <select
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={s.hero_media_kind ?? "image"}
+                onChange={(e) => set("hero_media_kind", e.target.value)}
+              >
+                <option value="image">Single image</option>
+                <option value="slider">Image slider</option>
+                <option value="video">Video background</option>
+                <option value="none">Colour only</option>
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 self-end text-sm">
+              <input
+                type="checkbox"
+                checked={s.hero_autoplay ?? true}
+                onChange={(e) => set("hero_autoplay", e.target.checked)}
+              />
+              Autoplay slider/video
+            </label>
+          </div>
+          {s.hero_media_kind === "video" && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button asChild variant="outline" disabled={busy}>
+                <label className="cursor-pointer">
+                  <Upload /> {s.hero_video_path ? "Replace video" : "Upload video"}
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      if (file) void uploadHeroVideo(file);
+                    }}
+                  />
+                </label>
+              </Button>
+              {s.hero_video_path && (
+                <span className="text-xs text-muted-foreground">Stored in site-media/about</span>
+              )}
+            </div>
+          )}
+          {s.hero_media_kind === "slider" && !(s.gallery ?? []).length && (
+            <p className="mt-3 text-xs text-amber-700">
+              Add additional section images below to populate the slider.
+            </p>
+          )}
+        </div>
+      )}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Field label="Image alt text">
           <Input value={s.image_alt ?? ""} onChange={(e) => set("image_alt", e.target.value)} />

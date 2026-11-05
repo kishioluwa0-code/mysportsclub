@@ -1,5 +1,12 @@
 # Buruj Upgrade Outcomes
 
+## Requested content controls and sharing fixes
+
+- [x] About Us hero background can be configured as a single image, an autoplay image slider using uploaded About images, a muted looping video background, or a colour-only background.
+- [x] Media page hero imagery is selected explicitly by staff using the Media library's hero flag and no longer falls back to the first media-bucket item.
+- [x] News article sharing metadata prefers the configured social image, includes title/description/image Open Graph and Twitter metadata, and passes the thumbnail into the copy/native share actions.
+- [x] News and blog layouts use tighter mobile-safe padding, wrapping share controls, and smaller mobile headlines to prevent overflow and cramped spacing.
+
 ## Parent account at application start
 
 - [ ] The first application step lets a parent create an account or sign in immediately.

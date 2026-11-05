@@ -31,6 +31,7 @@ export const Route = createFileRoute("/news/$slug")({
       title: a.title,
       excerpt: a.excerpt,
       cover: a.cover_url,
+      socialImage: a.social_image_url,
       category: a.category,
       author: a.author,
       published: a.published_at,
@@ -57,7 +58,10 @@ export const Route = createFileRoute("/news/$slug")({
       loaderData.metaDescription ||
       loaderData.excerpt ||
       "News from Buruj Sports Academy, Ikorodu, Lagos.";
-    const img = loaderData.cover && /^https:\/\//.test(loaderData.cover) ? loaderData.cover : null;
+    const img =
+      [loaderData.socialImage, loaderData.cover].find(
+        (value) => value && /^https:\/\//.test(value),
+      ) || null;
     return {
       meta: [
         { title: t },
@@ -199,7 +203,7 @@ function Article() {
   const mid = Math.min(3, paras.length);
 
   return (
-    <article className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+    <article className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
       <AdSlot
         format="leaderboard"
         slot={import.meta.env["VITE_ADSENSE_SLOT_TOP"] as string | undefined}
@@ -242,7 +246,12 @@ function Article() {
                   {readingMinutes(a.body)} min read
                 </span>
               </p>
-              <ShareBar url={url} title={a.title} excerpt={a.excerpt} />
+              <ShareBar
+                url={url}
+                title={a.title}
+                excerpt={a.excerpt}
+                image={a.social_image_url || a.cover_url}
+              />
             </div>
           </header>
 
@@ -317,7 +326,13 @@ function Article() {
 
           <div className="mt-10 rounded-lg border bg-secondary p-4 sm:p-5">
             <p className="font-display text-lg font-bold uppercase text-navy">Share this story</p>
-            <ShareBar url={url} title={a.title} excerpt={a.excerpt} className="mt-3" />
+            <ShareBar
+              url={url}
+              title={a.title}
+              excerpt={a.excerpt}
+              image={a.social_image_url || a.cover_url}
+              className="mt-3"
+            />
           </div>
         </div>
 

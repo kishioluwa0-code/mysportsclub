@@ -50,12 +50,12 @@ export function NewsList({ news }: { news: NewsItem[] }) {
                 className="transition-transform duration-500 group-hover:scale-105"
               />
             </div>
-            <div className="p-5">
+            <div className="p-4 sm:p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-primary">
                 {n.category} ·{" "}
                 <span className="text-muted-foreground">{fmtNewsDate(n.published_at)}</span>
               </p>
-              <h3 className="mt-2 text-2xl font-bold uppercase leading-tight text-navy group-hover:text-primary">
+              <h3 className="mt-2 text-xl font-bold uppercase leading-tight text-navy group-hover:text-primary sm:text-2xl">
                 {n.title}
               </h3>
               {n.excerpt && <p className="mt-2 line-clamp-2 text-muted-foreground">{n.excerpt}</p>}
