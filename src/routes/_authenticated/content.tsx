@@ -241,7 +241,13 @@ function ContentAdminPage() {
           onRefresh={refresh}
         />
       )}
-      {tab === "about" && <AboutManager sections={aboutQ.data ?? []} onRefresh={refresh} />}
+      {tab === "about" && (
+        <AboutManager
+          sections={aboutQ.data ?? []}
+          mediaItems={q.data?.gallery ?? []}
+          onRefresh={refresh}
+        />
+      )}
     </div>
   );
 }

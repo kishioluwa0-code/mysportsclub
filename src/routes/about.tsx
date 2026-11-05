@@ -316,11 +316,16 @@ function AboutSectionView({ section }: { section: AboutSection }) {
   }
 
   if (section.section_key === "life") {
-    const tiles = [
+    const defaultTiles = [
       { icon: House, title: "Residential life", image: study },
       { icon: Globe2, title: "Global pathway", image: campus },
       { icon: UsersRound, title: "Character development", image: training },
     ];
+    const tiles = defaultTiles.map((tile, index) => ({
+      ...tile,
+      title: section.card_titles?.[index] || tile.title,
+      image: section.card_media_urls?.[index] || tile.image,
+    }));
     return (
       <section className="bg-[#061a36] px-4 py-6 text-white sm:px-6 sm:py-8">
         <div className="mx-auto grid max-w-7xl items-center gap-6 lg:grid-cols-[0.9fr_1.1fr]">

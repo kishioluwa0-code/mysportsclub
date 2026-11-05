@@ -13,7 +13,7 @@ import {
   type AboutSection,
   type AboutSectionMedia,
 } from "@/lib/about.functions";
-import { requestCmsUpload } from "@/lib/content.functions";
+import { requestCmsUpload, saveGalleryMedia, type GalleryMedia } from "@/lib/content.functions";
 
 function blank(): Partial<AboutSection> {
   return {
@@ -31,13 +31,18 @@ function blank(): Partial<AboutSection> {
     is_active: true,
     image_url: null,
     gallery: [],
+    card_media_paths: [],
+    card_media_urls: [],
+    card_titles: ["Residential life", "Global pathway", "Character development"],
   };
 }
 export function AboutManager({
   sections,
+  mediaItems = [],
   onRefresh,
 }: {
   sections: AboutSection[];
+  mediaItems?: GalleryMedia[];
   onRefresh: () => void;
 }) {
   const [editing, setEditing] = useState<Partial<AboutSection> | null>(null);
@@ -60,6 +65,7 @@ export function AboutManager({
         <AboutEditor
           key={editing.id || editing.section_key || "new-about-section"}
           initial={editing}
+          mediaItems={mediaItems}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -103,10 +109,12 @@ export function AboutManager({
 }
 function AboutEditor({
   initial,
+  mediaItems,
   onClose,
   onSaved,
 }: {
   initial: Partial<AboutSection>;
+  mediaItems: GalleryMedia[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -125,6 +133,60 @@ function AboutEditor({
     editor.current?.focus();
     document.execCommand(command, false, value);
     sync();
+  }
+  const cardTitles = s.card_titles ?? [
+    "Residential life",
+    "Global pathway",
+    "Character development",
+  ];
+  function updateCard(index: number, patch: { title?: string; path?: string; url?: string }) {
+    setS((current) => {
+      const titles = [...(current.card_titles ?? [])];
+      const paths = [...(current.card_media_paths ?? [])];
+      const urls = [...(current.card_media_urls ?? [])];
+      if (patch.title !== undefined) titles[index] = patch.title;
+      if (patch.path !== undefined) paths[index] = patch.path;
+      if (patch.url !== undefined) urls[index] = patch.url;
+      return { ...current, card_titles: titles, card_media_paths: paths, card_media_urls: urls };
+    });
+  }
+  async function uploadCard(index: number, file: File) {
+    setBusy(true);
+    try {
+      const r = await requestCmsUpload({
+        data: {
+          filename: file.name,
+          seoName: `${cardTitles[index] ?? "about-card"}-buruj`,
+          mimeType: file.type,
+          size: file.size,
+          purpose: "about",
+        },
+      });
+      const { error } = await supabase.storage
+        .from(r.bucket)
+        .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+      if (error) throw error;
+      await saveGalleryMedia({
+        data: {
+          title: cardTitles[index] || `About card ${index + 1}`,
+          caption: cardTitles[index] || null,
+          category: "About",
+          kind: "image",
+          storage_path: r.path,
+          external_url: null,
+          mime_type: file.type,
+          sort: index,
+          is_active: true,
+          is_hero: false,
+        },
+      });
+      updateCard(index, { path: r.path, url: URL.createObjectURL(file) });
+      toast.success("Card image uploaded and added to the reusable media bucket");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload card image");
+    } finally {
+      setBusy(false);
+    }
   }
   async function upload(file: File) {
     setBusy(true);
@@ -209,6 +271,8 @@ function AboutEditor({
           text_color: s.text_color || "#0b1f3a",
           accent_color: s.accent_color || "#e7b93e",
           is_active: s.is_active ?? true,
+          card_media_paths: s.card_media_paths ?? [],
+          card_titles: s.card_titles ?? [],
         },
       });
       toast.success("About section saved");
@@ -341,6 +405,77 @@ function AboutEditor({
           Published on About page
         </label>
       </div>
+      {s.section_key === "life" && (
+        <div className="mt-5 rounded-xl border bg-muted/20 p-4">
+          <Label>Beyond the pitch cards</Label>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Choose an existing asset from the reusable media bucket or upload a new local image for
+            each card.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            {[0, 1, 2].map((index) => {
+              const selectedPath = s.card_media_paths?.[index] ?? "";
+              const selected = mediaItems.find((item) => item.storage_path === selectedPath);
+              const preview = s.card_media_urls?.[index] || selected?.media_url;
+              return (
+                <div key={index} className="space-y-2 rounded-lg border bg-background p-3">
+                  <Label>Card {index + 1} title</Label>
+                  <Input
+                    value={cardTitles[index] ?? ""}
+                    onChange={(event) => updateCard(index, { title: event.target.value })}
+                  />
+                  <Label>Reusable media asset</Label>
+                  <select
+                    className="h-10 w-full rounded-md border bg-background px-2 text-xs"
+                    value={selectedPath}
+                    onChange={(event) => {
+                      const media = mediaItems.find(
+                        (item) => item.storage_path === event.target.value,
+                      );
+                      updateCard(index, { path: event.target.value, url: media?.media_url ?? "" });
+                    }}
+                  >
+                    <option value="">Choose from media bucket…</option>
+                    {mediaItems
+                      .filter((item) => item.kind === "image" && item.media_url)
+                      .map((item) => (
+                        <option key={item.id} value={item.storage_path ?? ""}>
+                          {item.category} — {item.title}
+                        </option>
+                      ))}
+                  </select>
+                  {preview ? (
+                    <img
+                      src={preview}
+                      alt={cardTitles[index] ?? "About card"}
+                      className="aspect-video w-full rounded object-contain bg-muted/30"
+                    />
+                  ) : (
+                    <div className="grid aspect-video place-items-center rounded bg-muted/30 text-xs text-muted-foreground">
+                      No image selected
+                    </div>
+                  )}
+                  <Button asChild size="sm" variant="outline" disabled={busy}>
+                    <label className="w-full cursor-pointer justify-center">
+                      <Upload /> Upload new local image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.currentTarget.value = "";
+                          if (file) void uploadCard(index, file);
+                        }}
+                      />
+                    </label>
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="mt-5 rounded-xl border bg-muted/20 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

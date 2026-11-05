@@ -83,7 +83,7 @@ function AuthenticatedLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex ${sidebarCollapsed ? "w-20" : "w-64"}`}
       >
@@ -177,7 +177,7 @@ function AuthenticatedLayout() {
           </div>
           {mobileOpen ? (
             <nav
-              className="border-t border-slate-100 px-3 py-3"
+              className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-100 px-3 py-3"
               aria-label="Mobile admin navigation"
             >
               {nav.map(({ to, label, icon: Icon }) => (

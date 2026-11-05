@@ -395,6 +395,7 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
     z
       .object({
         filename: z.string().trim().min(1).max(180),
+        seoName: z.string().trim().max(80).optional(),
         mimeType: z.string().trim().min(3).max(120),
         size: z
           .number()
@@ -413,11 +414,30 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
       throw new Error("Videos must be under 100 MB");
     if (data.mimeType.startsWith("image/") && data.size > 20 * 1024 * 1024)
       throw new Error("Images must be under 20 MB");
-    const safe = data.filename
+    const extension =
+      data.filename.match(/\.[a-z0-9]{1,8}$/i)?.[0].toLowerCase() ??
+      (data.mimeType.startsWith("video/") ? ".mp4" : ".jpg");
+    const base = (data.seoName || data.purpose)
       .toLowerCase()
-      .replace(/[^a-z0-9._-]+/g, "-")
-      .slice(-100);
-    const path = `${data.purpose}/${crypto.randomUUID()}-${safe}`;
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || data.purpose;
+    const { data: existing } = await (context.supabase as any)
+      .from("gallery_media")
+      .select("storage_path")
+      .like("storage_path", `${data.purpose}/${base}-buruj%`)
+      .limit(1000);
+    const used = new Set(
+      (existing ?? [])
+        .map((row: { storage_path?: string | null }) => row.storage_path?.match(/-buruj(\d+)\./)?.[1])
+        .filter(Boolean),
+    );
+    let sequence = 1;
+    while (used.has(String(sequence).padStart(2, "0"))) sequence += 1;
+    const number = String(sequence).padStart(2, "0");
+    const path = `${data.purpose}/${base}-buruj${number}${extension}`;
     const { data: signed, error } = await context.supabase.storage
       .from("site-media")
       .createSignedUploadUrl(path);

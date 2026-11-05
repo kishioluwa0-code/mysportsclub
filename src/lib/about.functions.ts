@@ -25,6 +25,9 @@ export type AboutSection = {
   created_at: string;
   updated_at: string;
   gallery: AboutSectionMedia[];
+  card_media_paths: string[];
+  card_media_urls: string[];
+  card_titles: string[];
 };
 export type AboutSectionMedia = {
   id: string;
@@ -89,9 +92,13 @@ async function hydrate(rows: any[]): Promise<AboutSection[]> {
         .order("created_at")
     : { data: [] };
   const media = mediaRows ?? [];
+  const cardPaths = rows.flatMap((row) =>
+    Array.isArray(row.card_media_paths) ? row.card_media_paths : [],
+  );
   const urls = await signImages([
     ...rows.map((row) => row.image_path),
     ...media.map((row: any) => row.storage_path),
+    ...cardPaths,
   ]);
   const bySection = new Map<string, AboutSectionMedia[]>();
   for (const row of media) {
@@ -103,6 +110,11 @@ async function hydrate(rows: any[]): Promise<AboutSection[]> {
     body_html: cleanHtml(row.body_html ?? ""),
     image_url: row.image_path ? (urls.get(row.image_path) ?? null) : null,
     gallery: bySection.get(row.id) ?? [],
+    card_media_paths: Array.isArray(row.card_media_paths) ? row.card_media_paths : [],
+    card_media_urls: (Array.isArray(row.card_media_paths) ? row.card_media_paths : [])
+      .map((path: string) => urls.get(path) ?? "")
+      .filter(Boolean),
+    card_titles: Array.isArray(row.card_titles) ? row.card_titles : [],
   }));
 }
 
@@ -159,6 +171,8 @@ export const saveAboutSection = createServerFn({ method: "POST" })
         text_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         is_active: z.boolean(),
+        card_media_paths: z.array(path).max(3).default([]),
+        card_titles: z.array(z.string().trim().max(100)).max(3).default([]),
       })
       .parse(d),
   )

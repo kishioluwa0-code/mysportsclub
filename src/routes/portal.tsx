@@ -2,7 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Check, CircleAlert, FileText, LogOut, LogIn } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CircleAlert,
+  FileText,
+  LogOut,
+  LogIn,
+  PartyPopper,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -150,6 +159,7 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
   const [phone, setPhone] = useState(app.guardian_phone ?? "");
   const [address, setAddress] = useState(app.address ?? "");
   const [saving, setSaving] = useState(false);
+  const [portalStep, setPortalStep] = useState(0);
   const declined = app.status === "declined";
   async function save() {
     setSaving(true);
@@ -205,8 +215,53 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
         </ol>
       )}
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <div>
+      <nav className="mt-8 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Parent portal steps">
+        {["Application status", "Documents", "Contact & review"].map((label, index) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => setPortalStep(index)}
+            className={cn(
+              "rounded-lg border px-3 py-3 text-left text-sm font-semibold transition",
+              portalStep === index
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-muted-foreground hover:border-primary/50",
+            )}
+          >
+            <span className="mr-2 inline-grid h-6 w-6 place-items-center rounded-full bg-background/80 text-xs text-foreground">
+              {index + 1}
+            </span>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {portalStep === 0 && (
+        <div className="mt-6 rounded-xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          <h3 className="flex items-center gap-2 font-display text-xl font-bold uppercase text-primary">
+            <PartyPopper className="h-5 w-5" /> Application overview
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Your application is currently <strong>{app.status.replaceAll("_", " ")}</strong>. Use
+            the steps above to review your progress, upload documents, and confirm your contact
+            details.
+          </p>
+          {app.outstanding.length === 0 ? (
+            <p className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">
+              <Check className="h-4 w-4" /> Congratulations — all required documents have been
+              received.
+            </p>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">
+              You have {app.outstanding.length} outstanding requirement
+              {app.outstanding.length === 1 ? "" : "s"}. Continue to Documents to complete them.
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className={cn("mt-8 grid gap-6 md:grid-cols-2", portalStep === 0 && "hidden")}>
+        <div className={cn("md:col-span-2", portalStep !== 1 && "hidden")}>
           <h3 className="font-display text-lg font-bold uppercase text-primary">
             Outstanding requirements
           </h3>
@@ -249,7 +304,7 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
             />
           </div>
         </div>
-        <div className="space-y-3">
+        <div className={cn("space-y-3 md:col-span-2", portalStep !== 2 && "hidden")}>
           <h3 className="font-display text-lg font-bold uppercase text-primary">Contact details</h3>
           <div className="space-y-1.5">
             <Label>Phone / WhatsApp</Label>
@@ -266,6 +321,24 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
             {saving ? "Saving…" : "Save details"}
           </Button>
         </div>
+      </div>
+      <div className="mt-6 flex flex-wrap justify-between gap-3 border-t pt-5">
+        <Button
+          variant="outline"
+          disabled={portalStep === 0}
+          onClick={() => setPortalStep((step) => Math.max(0, step - 1))}
+        >
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Button>
+        {portalStep < 2 ? (
+          <Button onClick={() => setPortalStep((step) => Math.min(2, step + 1))}>
+            Next step <ArrowRight className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button onClick={save} disabled={saving}>
+            {saving ? "Saving…" : "Save and finish"} <Check className="h-4 w-4" />
+          </Button>
+        )}
       </div>
     </article>
   );

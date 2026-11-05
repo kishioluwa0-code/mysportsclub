@@ -106,6 +106,8 @@ export type Database = {
           accent_color: string
           bg_color: string
           body_html: string
+          card_media_paths: Json
+          card_titles: Json
           created_at: string
           eyebrow: string | null
           id: string
@@ -123,6 +125,8 @@ export type Database = {
           accent_color?: string
           bg_color?: string
           body_html?: string
+          card_media_paths?: Json
+          card_titles?: Json
           created_at?: string
           eyebrow?: string | null
           id?: string
@@ -140,6 +144,8 @@ export type Database = {
           accent_color?: string
           bg_color?: string
           body_html?: string
+          card_media_paths?: Json
+          card_titles?: Json
           created_at?: string
           eyebrow?: string | null
           id?: string
