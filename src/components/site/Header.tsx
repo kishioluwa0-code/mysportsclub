@@ -79,12 +79,14 @@ export function Header() {
 
           <ThemeToggle />
 
-          <Button
-            onClick={openTrial}
-            className="bg-gold font-display font-bold uppercase text-gold-foreground hover:bg-gold/90"
-          >
-            Register
-          </Button>
+          {!session && (
+            <Button
+              onClick={openTrial}
+              className="bg-gold font-display font-bold uppercase text-gold-foreground hover:bg-gold/90"
+            >
+              Register
+            </Button>
+          )}
 
           {session ? (
             <>
@@ -141,15 +143,17 @@ export function Header() {
             <ThemeToggle />
           </div>
 
-          <Button
-            onClick={() => {
-              setOpen(false);
-              openTrial();
-            }}
-            className="mt-2 bg-gold font-display font-bold uppercase text-gold-foreground hover:bg-gold/90"
-          >
-            Register for trials
-          </Button>
+          {!session && (
+            <Button
+              onClick={() => {
+                setOpen(false);
+                openTrial();
+              }}
+              className="mt-2 bg-gold font-display font-bold uppercase text-gold-foreground hover:bg-gold/90"
+            >
+              Register for trials
+            </Button>
+          )}
 
           {session ? (
             <>

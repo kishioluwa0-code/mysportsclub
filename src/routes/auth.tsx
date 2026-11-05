@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,36 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [firstLoginChoice, setFirstLoginChoice] = useState(false);
   const [passwordSetup, setPasswordSetup] = useState(false);
+  const [activeSession, setActiveSession] = useState<Session | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (mounted) {
+        setActiveSession(data.session);
+        setSessionReady(true);
+      }
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setActiveSession(session);
+    });
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setActiveSession(null);
+    setFirstLoginChoice(false);
+    setPasswordSetup(false);
+    setEmail("");
+    setPassword("");
+    setPasswordConfirm("");
+    toast.success("You have been signed out");
+  }
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
@@ -53,6 +84,7 @@ function AuthPage() {
       toast.error("Email or password is incorrect");
       return;
     }
+    setActiveSession(data.session);
     if (data.user.user_metadata?.temporary_password === true) {
       setFirstLoginChoice(true);
       return;
@@ -77,6 +109,7 @@ function AuthPage() {
       return;
     }
     toast.success("Your password has been updated");
+    setPasswordSetup(false);
     await navigate({ to: redirect });
   }
 
@@ -87,7 +120,42 @@ function AuthPage() {
     if (error) {
       toast.error("You can continue, but the first-login reminder could not be cleared.");
     }
+    setFirstLoginChoice(false);
     await navigate({ to: redirect });
+  }
+
+  if (!sessionReady) {
+    return (
+      <section className="min-h-[calc(100vh-8rem)] bg-secondary px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-md rounded-lg border bg-card p-7 text-center shadow-lg sm:p-9">
+          <p className="text-muted-foreground">Checking active account…</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (activeSession && !firstLoginChoice && !passwordSetup) {
+    return (
+      <section className="min-h-[calc(100vh-8rem)] bg-secondary px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-md rounded-lg border bg-card p-7 text-center shadow-lg sm:p-9">
+          <h1 className="font-display text-2xl font-bold uppercase text-foreground">
+            Account already active
+          </h1>
+          <p className="mt-4 text-muted-foreground">
+            You are already signed in as <strong>{activeSession.user.email}</strong>. Sign out
+            before another person can sign in or register on this device.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void signOut()}
+            className="mt-6 font-display font-bold uppercase"
+          >
+            Sign out
+          </Button>
+        </div>
+      </section>
+    );
   }
 
   return (
