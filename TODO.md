@@ -14,6 +14,13 @@
 - [x] Media cards display three to four cards per row on larger screens with compact, consistent card proportions.
 - [x] Media filtering supports progressive loading with a Load more button, and the page provides a visible back-to-top control after scrolling.
 
+## Media, admin dashboard, and social preview refinement (2026-11-08)
+
+- [x] Media gallery cards keep the photo clean, with title and caption separated below it and consistent responsive spacing.
+- [x] Admin dashboard margins and padding are consistent across the page header, metric cards, activity panels, and intake sections.
+- [x] News social previews use stable, public image URLs with matching MIME metadata, and article metadata remains article-specific after hydration.
+- [ ] Validate the change on a feature branch; do not replace production or merge to `main` until required review approvals are complete.
+
 ## Parent account at application start
 
 - [ ] The first application step lets a parent create an account or sign in immediately.

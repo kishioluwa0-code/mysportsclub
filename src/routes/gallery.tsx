@@ -163,9 +163,9 @@ function Gallery() {
         </div>
       </section>
 
-      <section className="bg-[#f4f6fb] py-14 text-[#0c1d38] sm:py-16">
+      <section className="bg-[#f4f6fb] py-12 text-[#0c1d38] sm:py-16">
         <div id="gallery-grid" className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-6 sm:gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="mb-3 inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.28em] text-[#0b2148]">
                 <span className="h-px w-8 bg-[#0b2148]" />
@@ -179,7 +179,7 @@ function Gallery() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2 rounded-full border border-slate-300 bg-white/70 p-2 shadow-sm">
+            <div className="flex w-full flex-wrap gap-2 rounded-2xl border border-slate-300 bg-white/80 p-3 shadow-sm sm:w-auto sm:rounded-full sm:p-2">
               {cats.map((c) => (
                 <button
                   key={c}
@@ -198,15 +198,25 @@ function Gallery() {
             </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-            {visible.map((item, i) => (
-              <div key={item.id} className="group relative overflow-hidden rounded-2xl">
-                <div className="aspect-[1.15] overflow-hidden rounded-2xl ring-1 ring-black/5 sm:aspect-[1.2]">
-                  <MediaThumb item={item} onClick={() => open(item)} />
+          <div className="mt-10 grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            {visible.map((item) => (
+              <div
+                key={item.id}
+                className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+              >
+                <div className="aspect-[4/3] overflow-hidden bg-slate-100">
+                  <MediaThumb item={item} onClick={() => open(item)} showOverlay={false} />
                 </div>
-                {i === 0 && (
-                  <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#08203f]/25 to-transparent" />
-                )}
+                <div className="px-4 py-4 sm:px-5 sm:py-5">
+                  <h3 className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight text-[#0b2148] sm:text-xl">
+                    {item.title}
+                  </h3>
+                  {item.caption && (
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
+                      {item.caption}
+                    </p>
+                  )}
+                </div>
               </div>
             ))}
           </div>

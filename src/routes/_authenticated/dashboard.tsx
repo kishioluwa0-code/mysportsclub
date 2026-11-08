@@ -59,15 +59,15 @@ function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
-        <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <header className="mb-7 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Overview
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Admin dashboard</h1>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground shadow-sm">
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs font-medium text-muted-foreground shadow-sm">
             <Activity className={`h-3.5 w-3.5 ${error ? "text-amber-500" : "text-emerald-500"}`} />
             {error && data
               ? "Showing last loaded data"
@@ -100,7 +100,7 @@ function DashboardPage() {
           </div>
         ) : null}
 
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
           <Metric
             icon={ClipboardList}
             label="Total applicants"
@@ -127,9 +127,9 @@ function DashboardPage() {
           />
         </section>
 
-        <section className="mt-6 grid gap-6 xl:grid-cols-[1.7fr_1fr]">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
+        <section className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)] xl:gap-8">
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Recent activity</p>
                 <h2 className="text-lg font-semibold">Latest applications</h2>
@@ -149,19 +149,19 @@ function DashboardPage() {
                 <tbody>
                   {isLoading && !data ? (
                     <tr>
-                      <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
+                      <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
                         Loading dashboard…
                       </td>
                     </tr>
                   ) : error && !data ? (
                     <tr>
-                      <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
+                      <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
                         Application data is unavailable. See the message above and retry.
                       </td>
                     </tr>
                   ) : dashboard.recent.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
+                      <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
                         No records found yet.
                       </td>
                     </tr>
@@ -172,19 +172,19 @@ function DashboardPage() {
 
                       return (
                         <tr key={applicant.id} className="align-top">
-                          <td className="border-b border-border px-3 py-3">
+                          <td className="border-b border-border px-4 py-4">
                             <div className="font-medium text-foreground">{fullName}</div>
                             <div className="text-xs text-muted-foreground">
                               {applicant.guardian_email || "No email"}
                             </div>
                           </td>
-                          <td className="border-b border-border px-3 py-3 text-foreground">
+                          <td className="border-b border-border px-4 py-4 text-foreground">
                             {applicant.programme || "—"}
                           </td>
-                          <td className="border-b border-border px-3 py-3 text-foreground">
+                          <td className="border-b border-border px-4 py-4 text-foreground">
                             {applicant.current_school || "—"}
                           </td>
-                          <td className="border-b border-border px-3 py-3">
+                          <td className="border-b border-border px-4 py-4">
                             <StatusBadge status={status} />
                           </td>
                         </tr>
@@ -196,12 +196,12 @@ function DashboardPage() {
             </div>
           </div>
 
-          <aside className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <aside className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <p className="text-sm font-medium text-muted-foreground">Quick summary</p>
             <h2 className="mt-1 text-lg font-semibold">Operational snapshot</h2>
 
             <div className="mt-5 space-y-4">
-              <div className="rounded-xl border border-border bg-muted/40 p-3">
+              <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Conversion</p>
                 <p className="mt-2 text-2xl font-bold">
                   {data
@@ -214,7 +214,7 @@ function DashboardPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-3">
+              <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
                   Action needed
                 </p>
@@ -227,7 +227,7 @@ function DashboardPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-3">
+              <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
                   Latest update
                 </p>
@@ -271,7 +271,7 @@ function IntakeInbox() {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
       <p className="text-sm font-medium text-muted-foreground">Public website submissions</p>
       <h2 className="text-lg font-semibold">Enquiries and trial registrations</h2>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -304,7 +304,7 @@ function IntakeInbox() {
           Submissions are unavailable. Resolve the error above and retry.
         </p>
       ) : (
-        <div className="mt-5 grid gap-6 xl:grid-cols-2">
+        <div className="mt-6 grid gap-6 xl:grid-cols-2 xl:gap-8">
           <IntakeList
             title="Contact enquiries"
             empty="No contact enquiries yet."
@@ -391,9 +391,9 @@ function IntakeList({
       {rows.length === 0 ? (
         <p className="py-5 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <div className="mt-3 divide-y rounded-xl border">
+        <div className="mt-4 divide-y rounded-xl border">
           {rows.map((row) => (
-            <div key={row.id} className="p-3">
+            <div key={row.id} className="p-4">
               {children(row)}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
@@ -454,14 +454,14 @@ function Metric({
   accent: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className={`rounded-xl bg-muted p-2.5 ${accent}`}>
           <Icon className="h-5 w-5" />
         </div>
         <span className="text-2xl font-bold">{value}</span>
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">{label}</p>
+      <p className="mt-5 text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }
