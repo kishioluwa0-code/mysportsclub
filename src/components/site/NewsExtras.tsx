@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { Check, Facebook, Link2, Linkedin, MessageCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { stablePublicSocialImageUrl } from "@/lib/social-image-url";
 
 export const SITE_URL =
   (import.meta.env["VITE_SITE_URL"] as string | undefined)?.replace(/\/$/, "") ?? "";
+const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 
 export function readingMinutes(body: string | null) {
   const words = (body ?? "").trim().split(/\s+/).filter(Boolean).length;
@@ -64,7 +66,7 @@ export function ShareBar({
 }) {
   const [copied, setCopied] = useState(false);
   const shareUrl = absoluteUrl(url);
-  const imageUrl = image ? absoluteUrl(image) : null;
+  const imageUrl = image ? stablePublicSocialImageUrl(absoluteUrl(image), SUPABASE_URL) : null;
   const u = encodeURIComponent(shareUrl);
   const t = encodeURIComponent(title);
   const description = excerpt?.trim() || "News from Buruj Sports Academy.";

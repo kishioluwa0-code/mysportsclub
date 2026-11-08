@@ -7,6 +7,7 @@ import { NewsCover, fmtNewsDate } from "@/components/site/NewsList";
 import { AdSlot, SITE_URL, ShareBar, readingMinutes } from "@/components/site/NewsExtras";
 import { Button } from "@/components/ui/button";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
+import { socialImageMimeType, stablePublicSocialImageUrl } from "@/lib/social-image-url";
 
 function articleCanonicalUrl(rawCanonical: string | null, slug: string): string | null {
   if (!SITE_URL) return null;
@@ -58,10 +59,12 @@ export const Route = createFileRoute("/news/$slug")({
       loaderData.metaDescription ||
       loaderData.excerpt ||
       "News from Buruj Sports Academy, Ikorodu, Lagos.";
+    const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
     const img =
-      [loaderData.socialImage, loaderData.cover].find(
-        (value) => value && /^https:\/\//.test(value),
-      ) || null;
+      [loaderData.socialImage, loaderData.cover]
+        .map((value) => stablePublicSocialImageUrl(value, supabaseUrl))
+        .find((value): value is string => Boolean(value)) || null;
+    const imageType = socialImageMimeType(img);
     return {
       meta: [
         { title: t },
@@ -84,7 +87,7 @@ export const Route = createFileRoute("/news/$slug")({
           ? [
               { property: "og:image", content: img },
               { property: "og:image:secure_url", content: img },
-              { property: "og:image:type", content: "image/jpeg" },
+              ...(imageType ? [{ property: "og:image:type", content: imageType }] : []),
               { name: "twitter:image", content: img },
               { name: "twitter:image:alt", content: loaderData.title },
             ]

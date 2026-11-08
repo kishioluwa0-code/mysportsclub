@@ -111,7 +111,15 @@ export function MediaLightbox({
   );
 }
 
-export function MediaThumb({ item, onClick }: { item: LightboxItem; onClick: () => void }) {
+export function MediaThumb({
+  item,
+  onClick,
+  showOverlay = true,
+}: {
+  item: LightboxItem;
+  onClick: () => void;
+  showOverlay?: boolean;
+}) {
   const embed = item.kind === "youtube" ? youtubeEmbed(item.external_url || item.media_url) : null;
   return (
     <button
@@ -150,11 +158,17 @@ export function MediaThumb({ item, onClick }: { item: LightboxItem; onClick: () 
           </div>
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-navy/90 via-navy/10 to-transparent" />
-      <div className="absolute bottom-0 p-5 text-white">
-        <p className="font-display text-lg font-bold uppercase">{item.title}</p>
-        {item.caption && <p className="mt-1 line-clamp-2 text-sm text-white/80">{item.caption}</p>}
-      </div>
+      {showOverlay && (
+        <>
+          <div className="absolute inset-0 bg-gradient-to-t from-navy/90 via-navy/10 to-transparent" />
+          <div className="absolute bottom-0 p-5 text-white">
+            <p className="font-display text-lg font-bold uppercase">{item.title}</p>
+            {item.caption && (
+              <p className="mt-1 line-clamp-2 text-sm text-white/80">{item.caption}</p>
+            )}
+          </div>
+        </>
+      )}
     </button>
   );
 }

@@ -197,7 +197,7 @@ function ManagedSeo() {
             ? "programmes"
             : pathname.startsWith("/players")
               ? "players"
-              : pathname.startsWith("/news")
+              : pathname === "/news"
                 ? "news"
                 : pathname.startsWith("/gallery")
                   ? "gallery"
