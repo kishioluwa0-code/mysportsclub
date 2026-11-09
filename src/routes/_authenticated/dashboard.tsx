@@ -136,14 +136,27 @@ function DashboardPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="min-w-full border-separate border-spacing-0 text-left text-sm">
-                <thead>
+            <div
+              role="region"
+              aria-label="Latest applications"
+              tabIndex={0}
+              className="max-h-[28rem] overflow-auto overscroll-contain rounded-lg sm:max-h-[32rem]"
+            >
+              <table className="min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
+                <thead className="bg-card">
                   <tr className="text-muted-foreground">
-                    <th className="border-b border-border px-3 py-3 font-medium">Applicant</th>
-                    <th className="border-b border-border px-3 py-3 font-medium">Programme</th>
-                    <th className="border-b border-border px-3 py-3 font-medium">School</th>
-                    <th className="border-b border-border px-3 py-3 font-medium">Status</th>
+                    <th className="sticky top-0 z-10 border-b border-border bg-card px-3 py-3 font-medium">
+                      Applicant
+                    </th>
+                    <th className="sticky top-0 z-10 border-b border-border bg-card px-3 py-3 font-medium">
+                      Programme
+                    </th>
+                    <th className="sticky top-0 z-10 border-b border-border bg-card px-3 py-3 font-medium">
+                      School
+                    </th>
+                    <th className="sticky top-0 z-10 border-b border-border bg-card px-3 py-3 font-medium">
+                      Status
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -391,7 +404,12 @@ function IntakeList({
       {rows.length === 0 ? (
         <p className="py-5 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <div className="mt-4 divide-y rounded-xl border">
+        <div
+          role="region"
+          aria-label={`${title} list`}
+          tabIndex={0}
+          className="mt-4 max-h-[24rem] divide-y overflow-y-auto overscroll-contain rounded-xl border"
+        >
           {rows.map((row) => (
             <div key={row.id} className="p-4">
               {children(row)}

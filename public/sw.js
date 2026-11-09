@@ -1,3 +1,9 @@
+self.addEventListener("fetch", (event) => {
+  if (event.request.method === "GET") {
+    event.respondWith(fetch(event.request));
+  }
+});
+
 self.addEventListener("push", (event) => {
   let payload = {
     title: "Buruj Sports Academy",

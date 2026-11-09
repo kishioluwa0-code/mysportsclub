@@ -9,11 +9,6 @@ export const SITE_URL =
   (import.meta.env["VITE_SITE_URL"] as string | undefined)?.replace(/\/$/, "") ?? "";
 const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 
-export function readingMinutes(body: string | null) {
-  const words = (body ?? "").trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220));
-}
-
 function XIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>

@@ -740,6 +740,7 @@ export type Database = {
           social_image_path: string | null
           tags: string[]
           title: string
+          view_count: number
         }
         Insert: {
           article_section?: string | null
@@ -766,6 +767,7 @@ export type Database = {
           social_image_path?: string | null
           tags?: string[]
           title: string
+          view_count?: number
         }
         Update: {
           article_section?: string | null
@@ -792,6 +794,7 @@ export type Database = {
           social_image_path?: string | null
           tags?: string[]
           title?: string
+          view_count?: number
         }
         Relationships: []
       }
@@ -1756,6 +1759,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_news_post_views: {
+        Args: { p_slug: string }
+        Returns: number
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_user_active: { Args: { _user_id: string }; Returns: boolean }
