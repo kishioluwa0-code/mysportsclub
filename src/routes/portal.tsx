@@ -5,12 +5,14 @@ import type { Session } from "@supabase/supabase-js";
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   Check,
   CircleAlert,
   FileText,
   LogOut,
   LogIn,
   PartyPopper,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentUploader } from "@/components/site/DocumentUploader";
 import { DOCUMENT_TYPES, getMyPortal, updateMyContact } from "@/lib/applications.functions";
+import { listMyNotifications, markMyNotificationRead } from "@/lib/notifications.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/portal")({
@@ -128,6 +131,7 @@ function Dashboard() {
     return (
       <>
         {header}
+        <ApplicantNotificationPopup />
         <div className="rounded-xl border bg-card p-8 text-center">
           <CircleAlert className="mx-auto h-8 w-8 text-gold" />
           <p className="mt-3 text-muted-foreground">
@@ -140,6 +144,7 @@ function Dashboard() {
   return (
     <>
       {header}
+      <ApplicantNotificationPopup />
       <div className="space-y-8">
         {q.data.applications.map((a) => (
           <AppCard
@@ -150,6 +155,74 @@ function Dashboard() {
         ))}
       </div>
     </>
+  );
+}
+
+function ApplicantNotificationPopup() {
+  const qc = useQueryClient();
+  const notifications = useQuery({
+    queryKey: ["my-notifications"],
+    queryFn: () => listMyNotifications(),
+  });
+  const unread = notifications.data?.find((notification) => !notification.read_at);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (unread) setOpen(true);
+  }, [unread?.id]);
+  if (!open || !unread) return null;
+  const notificationId = unread.id;
+  async function close() {
+    setOpen(false);
+    try {
+      await markMyNotificationRead({ data: { notificationId } });
+      await qc.invalidateQueries({ queryKey: ["my-notifications"] });
+    } catch {
+      /* The notification remains available on the next portal visit if marking fails. */
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/40 p-4 sm:items-center">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="application-notification-title"
+        className="w-full max-w-md rounded-2xl border border-gold/40 bg-card p-5 shadow-2xl sm:p-6"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-gold-foreground">
+              <Bell className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                Admissions update
+              </p>
+              <h2
+                id="application-notification-title"
+                className="mt-1 text-xl font-extrabold text-navy"
+              >
+                {unread.title}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void close()}
+            className="rounded-md p-1 text-muted-foreground hover:bg-secondary"
+            aria-label="Close notification"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{unread.body}</p>
+        <Button
+          onClick={() => void close()}
+          className="mt-5 w-full font-display font-bold uppercase"
+        >
+          Continue to Parent portal
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -174,10 +247,14 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
     }
   }
   return (
-    <article className="rounded-xl border bg-card p-6 shadow-lg sm:p-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-3xl font-extrabold uppercase text-navy">{app.player_name}</h2>
-        <span className="font-mono text-sm">{app.reference_number}</span>
+    <article className="min-w-0 overflow-hidden rounded-xl border bg-card p-4 shadow-lg sm:p-8">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+        <h2 className="min-w-0 break-words text-2xl font-extrabold uppercase text-navy sm:text-3xl">
+          {app.player_name}
+        </h2>
+        <span className="max-w-full break-all font-mono text-xs sm:text-sm">
+          {app.reference_number}
+        </span>
       </div>
       <p className="text-sm text-muted-foreground">
         {app.programme} · submitted {new Date(app.created_at).toLocaleDateString()}
@@ -217,7 +294,7 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
           to their message or contact us.
         </p>
       ) : (
-        <ol className="mt-6 grid grid-cols-4 gap-2">
+        <ol className="mt-6 grid grid-cols-4 gap-1 sm:gap-2">
           {STEPS.map((s, i) => (
             <li key={s} className="text-center">
               <div
@@ -232,7 +309,7 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
               </div>
               <p
                 className={cn(
-                  "mt-2 text-xs font-semibold uppercase",
+                  "mt-2 break-words text-[10px] font-semibold uppercase leading-tight sm:text-xs",
                   i === app.step ? "text-navy" : "text-muted-foreground",
                 )}
               >
@@ -315,11 +392,13 @@ function AppCard({ app, refresh }: { app: App; refresh: () => void }) {
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {app.documents.map((d) => (
-                <li key={d.id} className="flex gap-2">
+                <li key={d.id} className="flex min-w-0 gap-2">
                   <FileText className="h-4 w-4 shrink-0 text-primary" />
-                  {DOCUMENT_TYPES[d.document_type as keyof typeof DOCUMENT_TYPES] ??
-                    d.document_type}{" "}
-                  · <span className="truncate text-muted-foreground">{d.original_filename}</span>
+                  <span className="min-w-0 break-words">
+                    {DOCUMENT_TYPES[d.document_type as keyof typeof DOCUMENT_TYPES] ??
+                      d.document_type}{" "}
+                    · <span className="break-all text-muted-foreground">{d.original_filename}</span>
+                  </span>
                 </li>
               ))}
             </ul>

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Check, ArrowLeft, ArrowRight, ClipboardCheck, Clock3, PhoneCall } from "lucide-react";
 import { programmesQuery } from "@/lib/queries";
-import { submitApplication } from "@/lib/applications.functions";
+import { getMyPortal, submitApplication } from "@/lib/applications.functions";
 import { DocumentUploader } from "@/components/site/DocumentUploader";
 import { ParentAccountGate } from "@/components/site/ParentAccountGate";
 import { Button } from "@/components/ui/button";
@@ -83,6 +83,7 @@ function stepsFor(programme: string) {
 const DRAFT_KEY = "buruj-apply-draft-v1";
 
 type SubmittedApplication = { id: string; reference_number: string };
+type ExistingApplication = Awaited<ReturnType<typeof getMyPortal>>["applications"][number];
 
 /** The entire application UI is withheld until ParentAccountGate confirms an active session. */
 function Apply() {
@@ -124,6 +125,11 @@ function ApplicationForm() {
   const [hydrated, setHydrated] = useState(false);
   const [account, setAccount] = useState<{ id: string; email: string } | null>(null);
   const [accountReady, setAccountReady] = useState(false);
+  const portal = useQuery({
+    queryKey: ["application-guard-portal"],
+    queryFn: () => getMyPortal(),
+    enabled: accountReady && Boolean(account),
+  });
   const reference = submitted?.reference_number ?? null;
   const steps = stepsFor(data.programme ?? "");
   const currentStep = steps[step];
@@ -192,7 +198,12 @@ function ApplicationForm() {
       ...(search.programme ? { programme: search.programme } : {}),
       guardian_email: account?.email ?? "",
     });
-    setStep(Math.min(Math.max(draftFound.step, 0), STEPS.length - 1));
+    setStep(
+      Math.min(
+        Math.max(draftFound.step, 0),
+        stepsFor(draftFound.data.programme ?? data.programme ?? "").length - 1,
+      ),
+    );
     setDraftFound(null);
     toast.success("Saved application restored");
   }
@@ -306,14 +317,27 @@ function ApplicationForm() {
       </p>
     );
 
+  const activeApplication = portal.data?.applications.find((application) =>
+    ["submitted", "under_review", "shortlisted"].includes(application.status),
+  );
+  if (portal.isLoading)
+    return (
+      <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground sm:p-6">
+        Checking your existing applications…
+      </p>
+    );
+  if (activeApplication) return <ExistingApplicationNotice application={activeApplication} />;
+
   if (reference)
     return (
-      <div className="animate-rise rounded-lg border-t-4 border-gold bg-card p-7 shadow-xl sm:p-10">
+      <div className="animate-rise min-w-0 rounded-lg border-t-4 border-gold bg-card p-4 shadow-xl sm:p-10">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gold text-gold-foreground">
           <Check className="h-8 w-8" />
         </div>
         <div className="text-center">
-          <h2 className="mt-5 text-4xl font-extrabold uppercase text-navy">Application received</h2>
+          <h2 className="mt-5 text-3xl font-extrabold uppercase text-navy sm:text-4xl">
+            Application received
+          </h2>
           <p className="mt-2 text-muted-foreground">
             Keep this reference number for every conversation with admissions.
           </p>
@@ -408,7 +432,10 @@ function ApplicationForm() {
           </li>
         ))}
       </ol>
-      <div key={step} className="animate-rise rounded-xl border bg-card p-6 shadow-lg sm:p-8">
+      <div
+        key={step}
+        className="animate-rise min-w-0 rounded-xl border bg-card p-4 shadow-lg sm:p-8"
+      >
         <p className="font-display text-sm uppercase tracking-widest text-primary">
           Step {step + 1} of {steps.length}
         </p>
@@ -590,6 +617,33 @@ function ApplicationForm() {
         </div>
       </div>
     </>
+  );
+}
+
+function ExistingApplicationNotice({ application }: { application: ExistingApplication }) {
+  return (
+    <div className="animate-rise min-w-0 rounded-xl border border-primary/20 bg-card p-5 shadow-lg sm:p-8">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <Clock3 className="h-6 w-6" />
+      </div>
+      <h2 className="mt-5 text-2xl font-extrabold uppercase text-navy sm:text-3xl">
+        Application already in progress
+      </h2>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+        We found an active application for <strong>{application.player_name}</strong> under this
+        email. Please use the Parent portal to continue uploading documents and follow the review
+        status instead of creating a duplicate application.
+      </p>
+      <div className="mt-5 rounded-lg bg-secondary p-4 text-sm">
+        <p className="font-semibold text-navy">Reference: {application.reference_number}</p>
+        <p className="mt-1 text-muted-foreground">
+          Status: {application.status.replaceAll("_", " ")}
+        </p>
+      </div>
+      <Button asChild className="mt-6 w-full font-display font-bold uppercase sm:w-auto">
+        <Link to="/portal">Open Parent portal</Link>
+      </Button>
+    </div>
   );
 }
 

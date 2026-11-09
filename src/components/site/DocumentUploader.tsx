@@ -63,11 +63,11 @@ export function DocumentUploader({
   }
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
       <select
         value={type}
         onChange={(e) => setType(e.target.value as DocType)}
-        className="h-10 rounded-md border bg-background px-3 text-sm"
+        className="h-10 max-w-full rounded-md border bg-background px-3 text-sm"
       >
         {Object.entries(DOCUMENT_TYPES).map(([k, l]) => (
           <option key={k} value={k}>
@@ -75,8 +75,8 @@ export function DocumentUploader({
           </option>
         ))}
       </select>
-      <Button asChild variant="outline" disabled={busy}>
-        <label className="cursor-pointer">
+      <Button asChild variant="outline" disabled={busy} className="w-full sm:w-auto">
+        <label className="min-w-0 cursor-pointer">
           <Upload className="h-4 w-4" /> {busy ? "Uploading…" : "Choose file from device"}
           <input
             type="file"
@@ -91,7 +91,7 @@ export function DocumentUploader({
           />
         </label>
       </Button>
-      <span className="text-xs text-muted-foreground">PDF or photo, max 20 MB</span>
+      <span className="break-words text-xs text-muted-foreground">PDF or photo, max 20 MB</span>
     </div>
   );
 }

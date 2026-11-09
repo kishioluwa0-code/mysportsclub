@@ -41,6 +41,7 @@ export type Database = {
           id: string
           title: string
           url: string
+          user_id: string | null
         }
         Insert: {
           audience: string
@@ -50,6 +51,7 @@ export type Database = {
           id?: string
           title: string
           url?: string
+          user_id?: string | null
         }
         Update: {
           audience?: string
@@ -59,6 +61,7 @@ export type Database = {
           id?: string
           title?: string
           url?: string
+          user_id?: string | null
         }
         Relationships: []
       }

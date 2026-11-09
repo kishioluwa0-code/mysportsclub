@@ -86,7 +86,7 @@ export const updateApplicationReview = createServerFn({ method: "POST" })
 
     const { data: current, error: currentError } = await context.supabase
       .from("applications")
-      .select("id, status, guardian_email, player_name, reference_number")
+      .select("id, status, guardian_email, parent_user_id, player_name, reference_number")
       .eq("id", data.applicationId)
       .single();
     if (currentError || !current) throw new Error("Application not found");
@@ -102,6 +102,18 @@ export const updateApplicationReview = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error || !updated) throw new Error("Could not update application");
+    if (current.status !== data.status && current.parent_user_id) {
+      void import("@/lib/push.server").then(({ notifyApplicant }) =>
+        notifyApplicant(current.parent_user_id!, {
+          title: data.status === "accepted" ? "Application approved" : "Application status updated",
+          body:
+            data.status === "declined"
+              ? `The application for ${current.player_name} was not successful this time. Open your Parent portal for details.`
+              : `The application for ${current.player_name} is now ${data.status.replaceAll("_", " ")}. Open your Parent portal for details.`,
+          url: "/portal",
+        }),
+      );
+    }
 
     return {
       application: updated,
@@ -208,6 +220,11 @@ export const updateApplication = createServerFn({ method: "POST" })
     const role = await getRole(context);
     if (role !== "admin" && role !== "owner") throw httpError(403, "Admin access required");
     const { applicationId, academic_records, ...patch } = data;
+    const { data: previous } = await context.supabase
+      .from("applications")
+      .select("id, status, parent_user_id, player_name")
+      .eq("id", applicationId)
+      .maybeSingle();
     const { data: application, error } = await context.supabase
       .from("applications")
       .update({ ...patch, admin_notes: patch.admin_notes || null })
@@ -215,6 +232,21 @@ export const updateApplication = createServerFn({ method: "POST" })
       .select(applicationFields)
       .single();
     if (error || !application) throw new Error("Could not save application");
+    if (previous && previous.status !== application.status && previous.parent_user_id) {
+      void import("@/lib/push.server").then(({ notifyApplicant }) =>
+        notifyApplicant(previous.parent_user_id!, {
+          title:
+            application.status === "accepted"
+              ? "Application approved"
+              : "Application status updated",
+          body:
+            application.status === "declined"
+              ? `The application for ${application.player_name} was not successful this time. Open your Parent portal for details.`
+              : `The application for ${application.player_name} is now ${application.status.replaceAll("_", " ")}. Open your Parent portal for details.`,
+          url: "/portal",
+        }),
+      );
+    }
     if (application.child_id) {
       await context.supabase
         .from("academy_children")

@@ -9,6 +9,7 @@ type StoredNotification = PushPayload & {
   id: string;
   audience: Audience;
   created_at: string;
+  user_id: string | null;
 };
 
 function vapidConfigured() {
@@ -32,11 +33,12 @@ export async function createNotification(
   payload: PushPayload,
   audience: Audience,
   createdBy?: string,
+  userId?: string,
 ) {
   const { data, error } = await supabaseAdmin
     .from("notifications")
-    .insert({ ...payload, audience, created_by: createdBy ?? null })
-    .select("id, title, body, url, audience, created_at")
+    .insert({ ...payload, audience, created_by: createdBy ?? null, user_id: userId ?? null })
+    .select("id, title, body, url, audience, created_at, user_id")
     .single();
   if (error || !data) throw new Error("Could not create notification");
 
@@ -48,12 +50,14 @@ export async function createNotification(
 export async function deliverPush(notification: StoredNotification) {
   if (!configureVapid()) return 0;
 
-  const { data: subscriptions, error } = await supabaseAdmin
+  let subscriptionQuery = supabaseAdmin
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("audience", notification.audience)
-    .is("disabled_at", null)
-    .limit(500);
+    .is("disabled_at", null);
+  if (notification.user_id)
+    subscriptionQuery = subscriptionQuery.eq("user_id", notification.user_id);
+  const { data: subscriptions, error } = await subscriptionQuery.limit(500);
   if (error) throw new Error("Could not load push subscriptions");
 
   let delivered = 0;
@@ -98,5 +102,13 @@ export async function notifyAdmins(payload: PushPayload) {
     await createNotification(payload, "admin");
   } catch (error) {
     console.error("[Push] Could not notify admins", error);
+  }
+}
+
+export async function notifyApplicant(userId: string, payload: PushPayload) {
+  try {
+    await createNotification(payload, "public", undefined, userId);
+  } catch (error) {
+    console.error("[Applicant notification] Could not notify applicant", error);
   }
 }

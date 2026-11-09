@@ -229,6 +229,7 @@ async function requireActiveAccount(context: {
 }
 
 const PROGRESS = ["submitted", "under_review", "shortlisted", "accepted"] as const;
+const ACTIVE_APPLICATION_STATUSES = ["submitted", "under_review", "shortlisted"] as const;
 
 /** Parent portal: account-linked applications are available immediately after password sign-in. */
 export const getMyPortal = createServerFn({ method: "GET" })
@@ -469,6 +470,33 @@ export const submitApplication = createServerFn({ method: "POST" })
       if (parentError || !accountEmail || accountEmail !== data.guardian_email?.toLowerCase()) {
         throw new Error("Parent account email must match the guardian email");
       }
+    }
+    const byAccount = data.parent_user_id
+      ? await db
+          .from("applications")
+          .select("id, reference_number, status, player_name")
+          .eq("parent_user_id", data.parent_user_id)
+          .in("status", [...ACTIVE_APPLICATION_STATUSES])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null, error: null };
+    const byEmail =
+      !byAccount.data && data.guardian_email
+        ? await db
+            .from("applications")
+            .select("id, reference_number, status, player_name")
+            .eq("guardian_email", data.guardian_email.toLowerCase())
+            .in("status", [...ACTIVE_APPLICATION_STATUSES])
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : { data: null, error: null };
+    const existing = byAccount.data ?? byEmail.data;
+    if (existing) {
+      throw new Error(
+        `You already have an application in progress for ${existing.player_name} (${existing.reference_number}). Open the Parent portal to continue tracking it.`,
+      );
     }
     const { data: prog } = await db
       .from("programmes")

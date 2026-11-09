@@ -120,3 +120,57 @@ export const listAdminNotifications = createServerFn({ method: "GET" })
     if (error) throw new Error("Could not load notifications");
     return data ?? [];
   });
+
+export const listMyNotifications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: notifications, error } = await supabaseAdmin
+      .from("notifications")
+      .select("id, title, body, url, created_at, user_id")
+      .eq("user_id", context.userId)
+      .eq("audience", "public")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) throw new Error("Could not load your notifications");
+    const ids = (notifications ?? []).map((notification) => notification.id);
+    const { data: reads, error: readsError } = ids.length
+      ? await supabaseAdmin
+          .from("notification_reads")
+          .select("notification_id, read_at")
+          .eq("user_id", context.userId)
+          .in("notification_id", ids)
+          .limit(50)
+      : { data: [], error: null };
+    if (readsError) throw new Error("Could not load your notification read state");
+    const readById = new Map((reads ?? []).map((read) => [read.notification_id, read.read_at]));
+    return (notifications ?? []).map((notification) => ({
+      ...notification,
+      read_at: readById.get(notification.id) ?? null,
+    }));
+  });
+
+export const markMyNotificationRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ notificationId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: notification } = await supabaseAdmin
+      .from("notifications")
+      .select("id")
+      .eq("id", data.notificationId)
+      .eq("user_id", context.userId)
+      .eq("audience", "public")
+      .maybeSingle();
+    if (!notification) throw httpError(404, "Notification not found");
+    const { error } = await supabaseAdmin.from("notification_reads").upsert(
+      {
+        notification_id: data.notificationId,
+        user_id: context.userId,
+        read_at: new Date().toISOString(),
+      },
+      { onConflict: "notification_id,user_id" },
+    );
+    if (error) throw new Error("Could not mark notification as read");
+    return { ok: true };
+  });

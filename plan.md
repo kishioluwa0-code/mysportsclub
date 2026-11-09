@@ -10,6 +10,9 @@ Create a calm, professional admissions workspace with a compact navy sidebar, cl
 2. Submitted applications are linked to the parent account and are immediately available in the parent portal without waiting for a manual access request. Existing email/reference access remains as a compatibility fallback.
 3. Staff can browse, search, open, edit, review, update status, assign a reviewer, add notes, inspect uploaded documents, and run the completeness checklist for any application.
 4. The authenticated staff shell uses a professional responsive sidebar on desktop and a compact mobile header/navigation on small screens.
+5. A guardian email cannot create a second active application while an earlier application is submitted, under review, or shortlisted; the application flow routes the guardian back to the existing portal record.
+6. Admin status changes create an in-app applicant notification, and the parent portal displays unread approval or decline updates in a popup when the account returns.
+7. The application confirmation and parent portal document areas remain contained on narrow mobile screens, with safe wrapping and consistent margins/padding.
 
 ## Implementation
 
@@ -19,6 +22,9 @@ Create a calm, professional admissions workspace with a compact navy sidebar, cl
 - Add an `/applications` staff route with a table, filters, detail editor, status controls, reviewer/notes fields, document links, and checklist panel.
 - Add Applications to staff navigation and polish the authenticated shell/dashboard styling.
 - Keep `.env` ignored and validate with formatting, tests, and production build.
+- Add a user-scoped notification column/index and applicant notification helpers while preserving the existing public/admin push notification behavior.
+- Add a server-side active-application guard plus a portal-aware guard in the application form; keep local unsent drafts resumable.
+- Tighten mobile containers, uploader rows, long filename wrapping, and responsive progress labels without changing the desktop information architecture.
 
 ## Project structure
 

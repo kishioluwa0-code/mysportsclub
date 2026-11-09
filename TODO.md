@@ -38,12 +38,14 @@
 - [ ] The parent account uses the guardian email and is linked to the submitted application.
 - [ ] The application wizard continues after account setup and preserves the existing multi-step fields and document upload flow.
 - [ ] Existing parent access requests remain compatible for older applications.
+- [x] A guardian email with an application in `submitted`, `under_review`, or `shortlisted` cannot create another application; the application page directs the guardian back to the existing Parent portal record.
 
 ## Parent portal
 
 - [ ] A signed-in parent sees applications linked to their account immediately.
 - [ ] Parents can see status, outstanding requirements, uploaded documents, and update phone/address.
 - [ ] Parent data remains limited to the signed-in account or verified guardian email.
+- [x] When an admin approves or declines an application, the signed-in parent receives an unread in-app notification and sees a popup on returning to the Parent portal/dashboard.
 
 ## Staff application workspace
 
@@ -57,3 +59,4 @@
 - [ ] The authenticated shell has a professional responsive desktop sidebar and mobile navigation.
 - [ ] The dashboard links clearly to application management and shows useful operational summaries.
 - [ ] Formatting, type checks, and production build pass before publishing.
+- [x] The application confirmation, progress steps, document list, upload controls, and parent portal cards use mobile-safe margins, padding, wrapping, and contained overflow.
