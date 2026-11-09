@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { newsQuery } from "@/lib/queries";
 import { NewsCover, fmtNewsDate } from "@/components/site/NewsList";
-import { AdSlot, SITE_URL, readingMinutes } from "@/components/site/NewsExtras";
+import { AdSlot, SITE_URL } from "@/components/site/NewsExtras";
 import { cn } from "@/lib/utils";
 import type { NewsItem } from "@/lib/content.functions";
+import { readingMinutes } from "@/lib/news-reading";
 
 export const Route = createFileRoute("/news/")({
   head: () => ({
@@ -56,7 +58,8 @@ function Meta({ n, light }: { n: NewsItem; light?: boolean }) {
       {n.category}
       <span className={light ? "text-navy-foreground/70" : "text-muted-foreground"}>
         {" "}
-        · {fmtNewsDate(n.published_at)} · {readingMinutes(n.body)} min read
+        · {fmtNewsDate(n.published_at)} · {readingMinutes(n.body, n.body_html)} min read ·{" "}
+        {new Intl.NumberFormat("en-US").format(n.view_count)} views
       </span>
     </p>
   );
@@ -71,7 +74,7 @@ function NewsPage() {
   const rest = list.filter((n) => n !== lead);
   const second = rest.slice(0, 2);
   const grid = rest.slice(2);
-  const mostRead = data.slice(0, 5);
+  const mostRead = [...data].sort((a, b) => b.view_count - a.view_count).slice(0, 5);
   const ticker = data.slice(0, 8);
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -211,8 +214,14 @@ function NewsPage() {
                           <span className="w-8 shrink-0 font-display text-4xl font-extrabold leading-none text-primary/40">
                             {i + 1}
                           </span>
-                          <span className="min-w-0 font-display text-lg font-bold uppercase leading-tight text-navy group-hover:text-primary">
-                            {n.title}
+                          <span className="min-w-0">
+                            <span className="block font-display text-lg font-bold uppercase leading-tight text-navy group-hover:text-primary">
+                              {n.title}
+                            </span>
+                            <span className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                              <Eye className="h-3.5 w-3.5" />
+                              {new Intl.NumberFormat("en-US").format(n.view_count)} views
+                            </span>
                           </span>
                         </Link>
                       </li>

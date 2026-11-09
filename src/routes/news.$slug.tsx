@@ -1,13 +1,15 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { ChevronRight, Clock } from "lucide-react";
+import { ChevronRight, Clock, Eye } from "lucide-react";
 import { newsArticleQuery, newsQuery } from "@/lib/queries";
 import { NewsCover, fmtNewsDate } from "@/components/site/NewsList";
-import { AdSlot, SITE_URL, ShareBar, readingMinutes } from "@/components/site/NewsExtras";
+import { AdSlot, SITE_URL, ShareBar } from "@/components/site/NewsExtras";
 import { Button } from "@/components/ui/button";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
 import { socialImageMimeType, stablePublicSocialImageUrl } from "@/lib/social-image-url";
+import { recordNewsArticleView } from "@/lib/content.functions";
+import { readingMinutes } from "@/lib/news-reading";
 
 function articleCanonicalUrl(rawCanonical: string | null, slug: string): string | null {
   if (!SITE_URL) return null;
@@ -169,7 +171,42 @@ function Article() {
   const { slug } = Route.useParams();
   const { data: a } = useSuspenseQuery(newsArticleQuery(slug));
   const { data: all = [] } = useQuery(newsQuery);
+  const articleId = a?.id ?? null;
+  const articleSlug = a?.slug ?? null;
+  const articleViewCount = a?.view_count ?? 0;
   const [activeMedia, setActiveMedia] = useState<LightboxItem | null>(null);
+  const [viewCount, setViewCount] = useState(articleViewCount);
+  const countedArticleIds = useRef(new Set<string>());
+
+  useEffect(() => {
+    setViewCount(articleViewCount);
+  }, [articleId, articleViewCount]);
+
+  useEffect(() => {
+    if (!articleId || !articleSlug || countedArticleIds.current.has(articleId)) return;
+    countedArticleIds.current.add(articleId);
+    const storageKey = `bsa:news-view:${articleId}`;
+
+    try {
+      if (window.sessionStorage.getItem(storageKey)) return;
+      window.sessionStorage.setItem(storageKey, "1");
+    } catch {
+      // Count once for this mounted article even when session storage is unavailable.
+    }
+
+    void recordNewsArticleView({ data: { slug: articleSlug } })
+      .then((count) => {
+        if (typeof count === "number" && Number.isSafeInteger(count)) setViewCount(count);
+      })
+      .catch(() => {
+        try {
+          window.sessionStorage.removeItem(storageKey);
+        } catch {
+          // Ignore storage failures; the count is still deduplicated for this mount.
+        }
+      });
+  }, [articleId, articleSlug]);
+
   if (!a) return null;
   const url = articleCanonicalUrl(a.canonical_url, a.slug) ?? `/news/${a.slug}`;
   const sameCat = all.filter((n) => n.id !== a.id && n.category === a.category);
@@ -246,7 +283,14 @@ function Article() {
                 <time dateTime={a.published_at ?? undefined}>{fmtNewsDate(a.published_at)}</time>
                 <span className="ml-2 inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />
-                  {readingMinutes(a.body)} min read
+                  {readingMinutes(a.body, a.body_html)} min read
+                </span>
+                <span
+                  className="ml-2 inline-flex items-center gap-1"
+                  aria-label={`${viewCount} story views`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {new Intl.NumberFormat("en-US").format(viewCount)} views
                 </span>
               </p>
               <ShareBar

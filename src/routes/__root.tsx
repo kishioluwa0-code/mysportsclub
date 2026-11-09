@@ -10,7 +10,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Header } from "@/components/site/Header";
@@ -89,7 +89,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "WELCOME TO BURUJ SPORTS ACADEMY" },
+      { name: "apple-mobile-web-app-title", content: "Buruj Sports Academy" },
       { title: "Buruj Sports Academy" },
       {
         name: "description",
@@ -151,36 +151,7 @@ function RootComponent() {
       <InstallPrompt />
       <CookieConsent />
       <PushPrompt />
-      <LaunchScreen />
     </QueryClientProvider>
-  );
-}
-
-function LaunchScreen() {
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(false), 900);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  if (!visible) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white px-6 text-center text-navy"
-      role="status"
-      aria-label="Welcome to Buruj Sports Academy"
-    >
-      <img
-        src="/icon-512.png"
-        alt="Buruj Sports Academy crest"
-        className="h-40 w-40 object-contain sm:h-48 sm:w-48"
-      />
-      <h1 className="mt-8 max-w-sm font-display text-3xl font-extrabold uppercase leading-tight tracking-wide sm:text-4xl">
-        Welcome to Buruj Sports Academy
-      </h1>
-    </div>
   );
 }
 

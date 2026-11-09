@@ -31,6 +31,7 @@ export type NewsItem = {
   title: string;
   excerpt: string | null;
   body: string | null;
+  view_count: number;
   body_html?: string | null;
   category: string;
   tags?: string[];
@@ -185,7 +186,7 @@ async function hydrateHtml(html: string | null | undefined) {
 }
 
 const NEWS_COLS =
-  "id, slug, title, excerpt, body, body_html, category, tags, seo_keywords, author, is_featured, published, published_at, cover_path, cover_fit, cover_position, meta_title, meta_description, canonical_url, social_image_path, seo_author, article_section, schema_publisher";
+  "id, slug, title, excerpt, body, body_html, view_count, category, tags, seo_keywords, author, is_featured, published, published_at, cover_path, cover_fit, cover_position, meta_title, meta_description, canonical_url, social_image_path, seo_author, article_section, schema_publisher";
 const pathSchema = z
   .string()
   .max(300)
@@ -278,6 +279,17 @@ export const getNewsArticle = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!r) return null;
     return (await hydrateNews([r]))[0] ?? null;
+  });
+
+export const recordNewsArticleView = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug: z.string().trim().min(1).max(200) }).parse(input))
+  .handler(async ({ data }): Promise<number | null> => {
+    const { data: count, error } = await (publicClient() as any).rpc("increment_news_post_views", {
+      p_slug: data.slug,
+    });
+    if (error) throw new Error("Could not record article view");
+    const value = count == null ? null : Number(count);
+    return value !== null && Number.isSafeInteger(value) && value >= 0 ? value : null;
   });
 
 async function requireAdmin(ctx: {
