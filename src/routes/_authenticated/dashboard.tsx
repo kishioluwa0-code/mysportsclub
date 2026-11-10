@@ -59,7 +59,7 @@ function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+      <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         <header className="mb-7 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -127,22 +127,29 @@ function DashboardPage() {
           />
         </section>
 
-        <section className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)] xl:gap-8">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-3">
+        <section className="mt-8 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)] xl:gap-8">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-6">
+            <div className="mb-3 flex flex-col gap-2 sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Recent activity</p>
                 <h2 className="text-lg font-semibold">Latest applications</h2>
               </div>
+              <p
+                id="latest-applications-scroll-hint"
+                className="text-xs text-muted-foreground sm:hidden"
+              >
+                Swipe left or right to see all columns
+              </p>
             </div>
 
             <div
               role="region"
-              aria-label="Latest applications"
+              aria-label="Latest applications table; scroll horizontally and vertically to view all columns"
+              aria-describedby="latest-applications-scroll-hint"
               tabIndex={0}
-              className="max-h-[28rem] overflow-auto overscroll-contain rounded-lg sm:max-h-[32rem]"
+              className="block w-full min-w-0 max-w-full max-h-[28rem] overflow-x-scroll overflow-y-auto overscroll-x-contain overscroll-y-contain rounded-lg [-webkit-overflow-scrolling:touch] sm:max-h-[32rem]"
             >
-              <table className="min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
+              <table className="w-max min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
                 <thead className="bg-card">
                   <tr className="text-muted-foreground">
                     <th className="sticky top-0 z-10 border-b border-border bg-card px-3 py-3 font-medium">
@@ -185,19 +192,19 @@ function DashboardPage() {
 
                       return (
                         <tr key={applicant.id} className="align-top">
-                          <td className="border-b border-border px-4 py-4">
+                          <td className="border-b border-border px-3 py-3 sm:px-4 sm:py-4">
                             <div className="font-medium text-foreground">{fullName}</div>
                             <div className="text-xs text-muted-foreground">
                               {applicant.guardian_email || "No email"}
                             </div>
                           </td>
-                          <td className="border-b border-border px-4 py-4 text-foreground">
+                          <td className="border-b border-border px-3 py-3 text-foreground sm:px-4 sm:py-4">
                             {applicant.programme || "—"}
                           </td>
-                          <td className="border-b border-border px-4 py-4 text-foreground">
+                          <td className="border-b border-border px-3 py-3 text-foreground sm:px-4 sm:py-4">
                             {applicant.current_school || "—"}
                           </td>
-                          <td className="border-b border-border px-4 py-4">
+                          <td className="border-b border-border px-3 py-3 sm:px-4 sm:py-4">
                             <StatusBadge status={status} />
                           </td>
                         </tr>
