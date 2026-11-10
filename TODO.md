@@ -60,3 +60,4 @@
 - [ ] The dashboard links clearly to application management and shows useful operational summaries.
 - [ ] Formatting, type checks, and production build pass before publishing.
 - [x] The application confirmation, progress steps, document list, upload controls, and parent portal cards use mobile-safe margins, padding, wrapping, and contained overflow.
+- [x] The Recent Activity / Latest applications card keeps corrected mobile margins and padding, and its table remains horizontally scrollable within the card instead of stretching the page.
