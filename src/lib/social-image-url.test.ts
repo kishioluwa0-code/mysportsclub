@@ -35,10 +35,20 @@ test("detects the image MIME type from the URL extension", () => {
   assert.equal(socialImageMimeType(null), null);
 });
 
-test("rejects invalid and plaintext image URLs", () => {
+test("keeps HTTP thumbnails usable while normalizing the configured Supabase origin", () => {
+  assert.equal(
+    stablePublicSocialImageUrl(
+      "http://academy.supabase.co/storage/v1/object/sign/site-media/news/story.png?token=expiring-token",
+      SUPABASE_URL,
+    ),
+    "https://academy.supabase.co/storage/v1/object/public/site-media/news/story.png",
+  );
+});
+
+test("rejects invalid and unsupported image URLs", () => {
   assert.equal(stablePublicSocialImageUrl("not a URL", SUPABASE_URL), null);
   assert.equal(
-    stablePublicSocialImageUrl("http://academy.supabase.co/image.png", SUPABASE_URL),
+    stablePublicSocialImageUrl("ftp://academy.supabase.co/image.png", SUPABASE_URL),
     null,
   );
 });

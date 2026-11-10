@@ -22,9 +22,13 @@ export function InstallPrompt() {
   const [evt, setEvt] = useState<BIPEvent | null>(null);
   const [platform, setPlatform] = useState<InstallPlatform>("desktop");
   const [open, setOpen] = useState(false);
+  const [secure, setSecure] = useState(true);
 
   useEffect(() => {
     if (isStandalone() || window.self !== window.top) return;
+    const canInstall =
+      window.isSecureContext || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+    setSecure(canInstall);
 
     try {
       const dismissedUntil = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0);
@@ -47,7 +51,7 @@ export function InstallPrompt() {
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
 
-    if (window.isSecureContext && "serviceWorker" in navigator) {
+    if (canInstall && "serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
     }
 
@@ -82,6 +86,32 @@ export function InstallPrompt() {
   };
 
   if (!open) return null;
+
+  if (!secure) {
+    return (
+      <aside
+        className="fixed inset-x-3 bottom-20 z-50 mx-auto max-w-md animate-in slide-in-from-bottom-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl md:bottom-6"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex items-start gap-3 pr-5">
+          <Download className="mt-1 h-5 w-5 shrink-0 text-sky" />
+          <div>
+            <p className="font-display text-lg font-bold uppercase">
+              App install will activate after SSL
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              You can browse all images now. Once HTTPS is repaired, reload this site and the
+              offline PWA will register automatically.
+            </p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" className="mt-3 w-full" onClick={close}>
+          Got it
+        </Button>
+      </aside>
+    );
+  }
 
   const instructions =
     platform === "ios"

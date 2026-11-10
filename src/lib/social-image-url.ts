@@ -13,13 +13,16 @@ export function stablePublicSocialImageUrl(
   } catch {
     return null;
   }
-  if (image.protocol !== "https:") return null;
+  // The public website may temporarily be served over HTTP while its TLS
+  // certificate is being repaired. Keep HTTP image URLs usable in that state.
+  if (image.protocol !== "http:" && image.protocol !== "https:") return null;
 
   if (!supabaseUrl) return image.toString();
   try {
-    const storageOrigin = new URL(supabaseUrl).origin;
-    if (image.origin !== storageOrigin || !image.pathname.startsWith(PUBLIC_MEDIA_BUCKET))
+    const storage = new URL(supabaseUrl);
+    if (image.hostname !== storage.hostname || !image.pathname.startsWith(PUBLIC_MEDIA_BUCKET))
       return image.toString();
+    image.protocol = storage.protocol;
     image.pathname = image.pathname.replace(
       "/storage/v1/object/sign/site-media/",
       "/storage/v1/object/public/site-media/",
