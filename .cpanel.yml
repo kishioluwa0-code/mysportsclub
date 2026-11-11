@@ -1,0 +1,9 @@
+---
+deployment:
+  tasks:
+    # cPanel runs deployment tasks from the checked-out repository root.
+    - export APPROOT="$(pwd)"
+    - /bin/mkdir -p "$APPROOT/tmp"
+    - npm install --no-package-lock
+    - npm run build:node
+    - /bin/touch "$APPROOT/tmp/restart.txt"
