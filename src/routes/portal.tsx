@@ -167,7 +167,7 @@ function ApplicantNotificationPopup() {
   const unread = notifications.data?.find((notification) => !notification.read_at);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (unread) setOpen(true);
+    if (unread?.id) setOpen(true);
   }, [unread?.id]);
   if (!open || !unread) return null;
   const notificationId = unread.id;

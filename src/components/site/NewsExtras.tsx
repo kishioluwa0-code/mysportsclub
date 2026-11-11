@@ -4,9 +4,8 @@ import { Check, Facebook, Link2, Linkedin, MessageCircle, Share2 } from "lucide-
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { stablePublicSocialImageUrl } from "@/lib/social-image-url";
+import { SITE_URL } from "@/lib/site-url";
 
-export const SITE_URL =
-  (import.meta.env["VITE_SITE_URL"] as string | undefined)?.replace(/\/$/, "") ?? "";
 const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 
 function XIcon({ className }: { className?: string }) {

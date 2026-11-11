@@ -8,7 +8,7 @@ import { NewsList } from "@/components/site/NewsList";
 import { SectionHeading } from "@/components/site/Reveal";
 import { Button } from "@/components/ui/button";
 import { newsQuery, programmesQuery, splashSlidesQuery } from "@/lib/queries";
-import { useTrialSheet } from "@/components/site/TrialForm";
+import { useTrialSheet } from "@/components/site/TrialSheetContext";
 import { SocialFeeds } from "@/components/site/SocialFeeds";
 
 export const Route = createFileRoute("/")({

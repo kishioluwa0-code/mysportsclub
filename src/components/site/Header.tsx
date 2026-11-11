@@ -5,7 +5,7 @@ import logoAssetSrc from "@/assets/buruj-logo-full.jpeg";
 const logoAsset = { url: logoAssetSrc };
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/site/ThemeToggle";
-import { useTrialSheet } from "./TrialForm";
+import { useTrialSheet } from "./TrialSheetContext";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { supabase } from "@/integrations/supabase/client";
 

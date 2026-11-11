@@ -59,7 +59,7 @@ const EXTRA: Record<string, { icon: typeof Check; tagline: string; pathway: stri
   },
 };
 
-export function formatFee(p: Programme) {
+function formatFee(p: Programme) {
   if (!p.fee_confirmed || p.fee_amount == null) return FEE_PLACEHOLDER;
   return `₦${Number(p.fee_amount).toLocaleString()} / ${p.fee_period ?? "year"}`;
 }

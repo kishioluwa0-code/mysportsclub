@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Clock, Eye } from "lucide-react";
 import { newsArticleQuery, newsQuery } from "@/lib/queries";
-import { NewsCover, fmtNewsDate } from "@/components/site/NewsList";
-import { AdSlot, SITE_URL, ShareBar } from "@/components/site/NewsExtras";
+import { NewsCover } from "@/components/site/NewsList";
+import { AdSlot, ShareBar } from "@/components/site/NewsExtras";
 import { Button } from "@/components/ui/button";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
 import { socialImageMimeType, stablePublicSocialImageUrl } from "@/lib/social-image-url";
 import { recordNewsArticleView } from "@/lib/content.functions";
 import { readingMinutes } from "@/lib/news-reading";
+import { fmtNewsDate } from "@/lib/news-date";
+import { SITE_URL } from "@/lib/site-url";
 
 function articleCanonicalUrl(rawCanonical: string | null, slug: string): string | null {
   if (!SITE_URL) return null;

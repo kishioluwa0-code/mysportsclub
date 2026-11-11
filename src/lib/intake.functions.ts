@@ -15,7 +15,10 @@ const contactSchema = z.object({
 
 const trialSchema = z.object({
   player_name: z.string().trim().min(2).max(120),
-  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  date_of_birth: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
   position: z.string().trim().max(60).nullable(),
   guardian_name: z.string().trim().min(2).max(120),
   guardian_phone: z.string().trim().min(7).max(30),
@@ -27,7 +30,12 @@ export const submitEnquiry = createServerFn({ method: "POST" })
   .inputValidator((d) => contactSchema.parse(d))
   .handler(async ({ data }) => {
     const { enforcePublicIntakeRateLimit } = await import("./public-intake-rate-limit.server");
-    await enforcePublicIntakeRateLimit("enquiry", data.email ? `email:${data.email}` : `phone:${data.phone ?? data.name}`, 5, 3600);
+    await enforcePublicIntakeRateLimit(
+      "enquiry",
+      data.email ? `email:${data.email}` : `phone:${data.phone ?? data.name}`,
+      5,
+      3600,
+    );
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("enquiries").insert({
       ...data,
@@ -38,7 +46,11 @@ export const submitEnquiry = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Could not send enquiry");
     void import("./push.server").then(({ notifyAdmins }) =>
-      notifyAdmins({ title: "New contact enquiry", body: `${data.name} sent a new enquiry${data.programme ? ` about ${data.programme}` : ""}.`, url: "/dashboard" }),
+      notifyAdmins({
+        title: "New contact enquiry",
+        body: `${data.name} sent a new enquiry${data.programme ? ` about ${data.programme}` : ""}.`,
+        url: "/dashboard",
+      }),
     );
     return { ok: true };
   });
@@ -47,10 +59,14 @@ export const submitTrialRegistration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => trialSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { data: active, error: activeError } = await context.supabase.rpc("is_user_active", { _user_id: context.userId });
+    const { data: active, error: activeError } = await context.supabase.rpc("is_user_active", {
+      _user_id: context.userId,
+    });
     if (activeError) throw new Error("Could not verify account access");
     if (!active) throw httpError(403, "This account is suspended");
-    const accountEmail = String((context.claims as { email?: string }).email ?? "").trim().toLowerCase();
+    const accountEmail = String((context.claims as { email?: string }).email ?? "")
+      .trim()
+      .toLowerCase();
     if (!accountEmail) throw httpError(403, "A verified parent account is required");
     if (data.guardian_email && data.guardian_email.toLowerCase() !== accountEmail)
       throw httpError(403, "Guardian email must match the signed-in parent account");
@@ -67,7 +83,11 @@ export const submitTrialRegistration = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Could not submit trial registration");
     void import("./push.server").then(({ notifyAdmins }) =>
-      notifyAdmins({ title: "New trial registration", body: `${data.player_name} has been registered for a trial.`, url: "/dashboard" }),
+      notifyAdmins({
+        title: "New trial registration",
+        body: `${data.player_name} has been registered for a trial.`,
+        url: "/dashboard",
+      }),
     );
     return { ok: true };
   });
@@ -84,8 +104,16 @@ export const listIntake = createServerFn({ method: "GET" })
     await requireStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [enquiries, trials] = await Promise.all([
-      supabaseAdmin.from("enquiries").select("*").order("created_at", { ascending: false }).limit(100),
-      supabaseAdmin.from("trial_registrations").select("*").order("created_at", { ascending: false }).limit(100),
+      supabaseAdmin
+        .from("enquiries")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("trial_registrations")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
     if (enquiries.error || trials.error) throw new Error("Could not load public enquiries");
     return { enquiries: enquiries.data ?? [], trials: trials.data ?? [] };
@@ -93,15 +121,30 @@ export const listIntake = createServerFn({ method: "GET" })
 
 export const updateIntakeStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ type: z.enum(["enquiry", "trial"]), id: z.string().uuid(), status: z.string().trim().min(1).max(40) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        type: z.enum(["enquiry", "trial"]),
+        id: z.string().uuid(),
+        status: z.string().trim().min(1).max(40),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await requireStaff(context);
-    const allowed = data.type === "enquiry" ? ["new", "in_progress", "resolved", "archived"] : ["new", "contacted", "scheduled", "completed", "declined"];
+    const allowed =
+      data.type === "enquiry"
+        ? ["new", "in_progress", "resolved", "archived"]
+        : ["new", "contacted", "scheduled", "completed", "declined"];
     if (!allowed.includes(data.status)) throw new Error("Invalid intake status");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = data.type === "enquiry"
-      ? await supabaseAdmin.from("enquiries").update({ status: data.status }).eq("id", data.id)
-      : await supabaseAdmin.from("trial_registrations").update({ status: data.status }).eq("id", data.id);
+    const { error } =
+      data.type === "enquiry"
+        ? await supabaseAdmin.from("enquiries").update({ status: data.status }).eq("id", data.id)
+        : await supabaseAdmin
+            .from("trial_registrations")
+            .update({ status: data.status })
+            .eq("id", data.id);
     if (error) throw new Error("Could not update intake status");
     return { ok: true };
   });

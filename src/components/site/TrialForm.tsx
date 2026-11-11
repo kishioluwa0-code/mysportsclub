@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { ParentAccountGate } from "@/components/site/ParentAccountGate";
 import { submitTrialRegistration } from "@/lib/intake.functions";
+import { TrialSheetContext } from "./TrialSheetContext";
 
 const schema = z.object({
   player_name: z.string().trim().min(2, "Enter the player's name").max(120),
@@ -126,13 +127,10 @@ export function Field({
   );
 }
 
-const Ctx = createContext<{ open: () => void }>({ open: () => {} });
-export const useTrialSheet = () => useContext(Ctx);
-
 export function TrialSheetProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   return (
-    <Ctx.Provider value={{ open: () => setOpen(true) }}>
+    <TrialSheetContext.Provider value={{ open: () => setOpen(true) }}>
       {children}
       <Sheet open={isOpen} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto border-l-4 border-gold sm:max-w-lg">
@@ -149,6 +147,6 @@ export function TrialSheetProvider({ children }: { children: ReactNode }) {
           </div>
         </SheetContent>
       </Sheet>
-    </Ctx.Provider>
+    </TrialSheetContext.Provider>
   );
 }

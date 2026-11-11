@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Reveal } from "./Reveal";
 import type { NewsItem } from "@/lib/content.functions";
-
-export const fmtNewsDate = (d: string | null) =>
-  d
-    ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-    : "";
+import { fmtNewsDate } from "@/lib/news-date";
 
 export function NewsCover({
   src,

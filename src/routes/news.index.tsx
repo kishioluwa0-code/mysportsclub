@@ -3,11 +3,13 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Eye } from "lucide-react";
 import { newsQuery } from "@/lib/queries";
-import { NewsCover, fmtNewsDate } from "@/components/site/NewsList";
-import { AdSlot, SITE_URL } from "@/components/site/NewsExtras";
+import { NewsCover } from "@/components/site/NewsList";
+import { AdSlot } from "@/components/site/NewsExtras";
 import { cn } from "@/lib/utils";
 import type { NewsItem } from "@/lib/content.functions";
 import { readingMinutes } from "@/lib/news-reading";
+import { fmtNewsDate } from "@/lib/news-date";
+import { SITE_URL } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/")({
   head: () => ({
