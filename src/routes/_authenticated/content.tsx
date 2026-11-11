@@ -54,6 +54,7 @@ const EMPTY: Draft = {
   is_featured: false,
   published: false,
   published_at: new Date().toISOString(),
+  view_count: 0,
   cover_path: null,
   cover_url: null,
   cover_fit: "contain",

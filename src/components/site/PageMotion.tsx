@@ -27,8 +27,8 @@ export function PageMotion() {
 
     const observeContent = () => {
       document.querySelectorAll<HTMLElement>(MOTION_TARGETS).forEach((element) => {
-        if (element.dataset.motionObserved === "true") return;
-        element.dataset.motionObserved = "true";
+        if (element.dataset["motionObserved"] === "true") return;
+        element.dataset["motionObserved"] = "true";
         element.classList.add("motion-item");
         observer.observe(element);
       });

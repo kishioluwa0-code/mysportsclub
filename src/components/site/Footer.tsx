@@ -35,7 +35,7 @@ export function Footer() {
       return;
     }
 
-    await navigate({ to: "/auth", search: { redirect: "/dashboard", mode: "sign-in" } });
+    await navigate({ to: "/auth", search: { redirect: "/dashboard" } });
   }
 
   const socials = [

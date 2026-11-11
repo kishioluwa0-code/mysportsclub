@@ -131,7 +131,7 @@ function ApplicationForm() {
     enabled: accountReady && Boolean(account),
   });
   const reference = submitted?.reference_number ?? null;
-  const steps = stepsFor(data.programme ?? "");
+  const steps = stepsFor(data["programme"] ?? "");
   const currentStep = steps[step];
   const set =
     (key: string) =>
@@ -201,7 +201,7 @@ function ApplicationForm() {
     setStep(
       Math.min(
         Math.max(draftFound.step, 0),
-        stepsFor(draftFound.data.programme ?? data.programme ?? "").length - 1,
+        stepsFor(draftFound.data["programme"] ?? data["programme"] ?? "").length - 1,
       ),
     );
     setDraftFound(null);
@@ -256,34 +256,34 @@ function ApplicationForm() {
     try {
       const row = await submitApplication({
         data: {
-          programme: data.programme!,
-          player_name: data.player_name!.trim(),
+          programme: data["programme"]!,
+          player_name: data["player_name"]!.trim(),
           date_of_birth: nullable("date_of_birth"),
           gender: nullable("gender"),
           position: nullable("position"),
           current_school: nullable("current_school"),
           current_class: nullable("current_class"),
-          guardian_name: data.guardian_name!.trim(),
+          guardian_name: data["guardian_name"]!.trim(),
           guardian_relationship: nullable("guardian_relationship"),
-          guardian_phone: data.guardian_phone!.trim(),
+          guardian_phone: data["guardian_phone"]!.trim(),
           guardian_email: account.email,
           parent_user_id: account.id,
           address: nullable("address"),
           medical_notes: nullable("medical_notes"),
           motivation: nullable("motivation"),
           consent: true,
-          application_type: /play\s*&\s*study/i.test(data.programme ?? "")
+          application_type: /play\s*&\s*study/i.test(data["programme"] ?? "")
             ? "play_study"
             : "standard",
           desired_start_term: nullable("desired_start_term"),
           academic_notes: nullable("academic_summary"),
           academic_records:
-            /play\s*&\s*study/i.test(data.programme ?? "") && data.academic_school
+            /play\s*&\s*study/i.test(data["programme"] ?? "") && data["academic_school"]
               ? [
                   {
-                    academic_year: data.academic_year || "Current",
-                    school_name: data.academic_school,
-                    class_level: data.academic_class || data.current_class || "",
+                    academic_year: data["academic_year"] || "Current",
+                    school_name: data["academic_school"],
+                    class_level: data["academic_class"] || data["current_class"] || "",
                     subjects: nullable("academic_subjects"),
                     result_summary: nullable("academic_summary"),
                   },
@@ -354,7 +354,7 @@ function ApplicationForm() {
           <NextStep
             icon={PhoneCall}
             title="Contact"
-            text={`We will contact ${data.guardian_name} using ${data.guardian_phone}.`}
+            text={`We will contact ${data["guardian_name"]} using ${data["guardian_phone"]}.`}
           />
           <NextStep
             icon={Clock3}
@@ -369,7 +369,7 @@ function ApplicationForm() {
             </p>
             <p className="mb-3 text-sm text-muted-foreground">
               Birth certificate, passport photograph and medical report
-              {/education/i.test(data.programme ?? "") ? ", plus the latest school report" : ""}.
+              {/education/i.test(data["programme"] ?? "") ? ", plus the latest school report" : ""}.
               You can also upload later from the Parent portal.
             </p>
             <DocumentUploader applicationId={submitted.id} reference={submitted.reference_number} />
@@ -392,8 +392,9 @@ function ApplicationForm() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border-l-4 border-gold bg-card p-4 shadow">
           <p className="text-sm">
             <b>You have a saved application</b>
-            {draftFound.data.player_name ? ` for ${draftFound.data.player_name}` : ""} from{" "}
-            {new Date(draftFound.saved).toLocaleString()}.
+            {draftFound.data["player_name"]
+              ? ` for ${draftFound.data["player_name"]}`
+              : ""} from {new Date(draftFound.saved).toLocaleString()}.
           </p>
           <div className="flex gap-2">
             <Button size="sm" onClick={resume}>
@@ -452,7 +453,7 @@ function ApplicationForm() {
                 }}
                 className={cn(
                   "rounded-lg border-2 p-5 text-left transition-all",
-                  data.programme === programme.name
+                  data["programme"] === programme.name
                     ? "border-gold bg-gold/10"
                     : "border-border hover:border-primary",
                 )}
@@ -475,7 +476,7 @@ function ApplicationForm() {
               <Label htmlFor="gender">Gender</Label>
               <select
                 id="gender"
-                value={data.gender ?? ""}
+                value={data["gender"] ?? ""}
                 onChange={set("gender")}
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
@@ -502,7 +503,7 @@ function ApplicationForm() {
               <Label htmlFor="academic_summary">Latest academic performance / notes</Label>
               <Textarea
                 id="academic_summary"
-                value={data.academic_summary ?? ""}
+                value={data["academic_summary"] ?? ""}
                 onChange={set("academic_summary")}
                 rows={4}
               />
@@ -532,7 +533,7 @@ function ApplicationForm() {
               <Label htmlFor="medical_notes">Medical conditions, allergies or injuries</Label>
               <Textarea
                 id="medical_notes"
-                value={data.medical_notes ?? ""}
+                value={data["medical_notes"] ?? ""}
                 onChange={set("medical_notes")}
                 rows={3}
               />
@@ -541,7 +542,7 @@ function ApplicationForm() {
               <Label htmlFor="motivation">Why does the player want to join Buruj?</Label>
               <Textarea
                 id="motivation"
-                value={data.motivation ?? ""}
+                value={data["motivation"] ?? ""}
                 onChange={set("motivation")}
                 rows={4}
               />
@@ -567,7 +568,9 @@ function ApplicationForm() {
                   </dt>
                   <dd className="font-medium text-navy">
                     {key === "current_school"
-                      ? [data.current_school, data.current_class].filter(Boolean).join(" · ") || "—"
+                      ? [data["current_school"], data["current_class"]]
+                          .filter(Boolean)
+                          .join(" · ") || "—"
                       : key === "guardian_email"
                         ? account.email
                         : data[key!] || "—"}

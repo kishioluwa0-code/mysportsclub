@@ -205,6 +205,7 @@ export const updateApplication = createServerFn({ method: "POST" })
         academic_records: z
           .array(
             z.object({
+              id: z.string().uuid().optional(),
               academic_year: z.string().trim().max(40),
               school_name: z.string().trim().max(180),
               class_level: z.string().trim().max(80),
@@ -232,6 +233,54 @@ export const updateApplication = createServerFn({ method: "POST" })
       .select(applicationFields)
       .single();
     if (error || !application) throw new Error("Could not save application");
+    if (application.child_id) {
+      const { data: childUpdated, error: childError } = await context.supabase
+        .from("academy_children")
+        .update({
+          full_name: application.player_name,
+          date_of_birth: application.date_of_birth,
+          programme: application.programme,
+          current_school: application.current_school,
+          current_class: application.current_class,
+          status: application.status === "accepted" ? "active" : "applicant",
+        })
+        .eq("id", application.child_id)
+        .select("id")
+        .maybeSingle();
+      if (childError || !childUpdated)
+        throw new Error("Application saved, but its linked child record could not be updated");
+      if (academic_records.length) {
+        const { data: existingRecords, error: existingRecordsError } = await context.supabase
+          .from("child_academic_records")
+          .select("id")
+          .eq("child_id", application.child_id);
+        if (existingRecordsError)
+          throw new Error("Application saved, but academic records could not be loaded");
+        const existingRecordIds = new Set((existingRecords ?? []).map((record) => record.id));
+        for (const record of academic_records) {
+          const { id, ...values } = record;
+          if (id) {
+            if (!existingRecordIds.has(id))
+              throw httpError(400, "Academic record does not belong to this application");
+            const { data: updatedRecord, error: updateError } = await context.supabase
+              .from("child_academic_records")
+              .update(values)
+              .eq("id", id)
+              .eq("child_id", application.child_id)
+              .select("id")
+              .maybeSingle();
+            if (updateError || !updatedRecord)
+              throw new Error("Application saved, but an academic record could not be updated");
+          } else {
+            const { error: insertError } = await context.supabase
+              .from("child_academic_records")
+              .insert({ ...values, child_id: application.child_id });
+            if (insertError)
+              throw new Error("Application saved, but an academic record could not be added");
+          }
+        }
+      }
+    }
     if (previous && previous.status !== application.status && previous.parent_user_id) {
       void import("@/lib/push.server").then(({ notifyApplicant }) =>
         notifyApplicant(previous.parent_user_id!, {
@@ -246,29 +295,6 @@ export const updateApplication = createServerFn({ method: "POST" })
           url: "/portal",
         }),
       );
-    }
-    if (application.child_id) {
-      await context.supabase
-        .from("academy_children")
-        .update({
-          full_name: application.player_name,
-          date_of_birth: application.date_of_birth,
-          programme: application.programme,
-          current_school: application.current_school,
-          current_class: application.current_class,
-          status: application.status === "accepted" ? "active" : "applicant",
-        })
-        .eq("id", application.child_id);
-      if (academic_records.length) {
-        const { error: recordsError } = await context.supabase
-          .from("child_academic_records")
-          .upsert(
-            academic_records.map((record) => ({ ...record, child_id: application.child_id! })),
-            { onConflict: "child_id,academic_year" },
-          );
-        if (recordsError)
-          throw new Error("Application saved, but academic records could not be saved");
-      }
     }
     return application;
   });

@@ -24,7 +24,7 @@ const schema = z.object({
   programme: z.string().optional(),
 });
 
-export function TrialForm({ onDone }: { onDone?: () => void }) {
+export function TrialForm({ onDone }: { onDone?: (() => void) | undefined }) {
   return (
     <ParentAccountGate>
       <AuthenticatedTrialForm onDone={onDone} />
@@ -32,7 +32,7 @@ export function TrialForm({ onDone }: { onDone?: () => void }) {
   );
 }
 
-function AuthenticatedTrialForm({ onDone }: { onDone?: () => void }) {
+function AuthenticatedTrialForm({ onDone }: { onDone?: (() => void) | undefined }) {
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -77,7 +77,11 @@ function AuthenticatedTrialForm({ onDone }: { onDone?: () => void }) {
       <Field name="position" label="Playing position" />
       <div className="space-y-1.5">
         <Label htmlFor="programme">Programme</Label>
-        <select id="programme" name="programme" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+        <select
+          id="programme"
+          name="programme"
+          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+        >
           <option>Play & Study</option>
           <option>Football Camping</option>
           <option>Not sure yet</option>
@@ -85,8 +89,15 @@ function AuthenticatedTrialForm({ onDone }: { onDone?: () => void }) {
       </div>
       <Field name="guardian_name" label="Parent / guardian name" required />
       <Field name="guardian_phone" label="Guardian phone" type="tel" required />
-      <div className="sm:col-span-2"><Field name="guardian_email" label="Guardian email" type="email" /></div>
-      <Button type="submit" disabled={loading} size="lg" className="w-full font-display text-base font-bold uppercase sm:col-span-2">
+      <div className="sm:col-span-2">
+        <Field name="guardian_email" label="Guardian email" type="email" />
+      </div>
+      <Button
+        type="submit"
+        disabled={loading}
+        size="lg"
+        className="w-full font-display text-base font-bold uppercase sm:col-span-2"
+      >
         {loading ? "Submitting…" : "Register for trial"}
       </Button>
     </form>
@@ -106,7 +117,10 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={name}>{label}{required && " *"}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required && " *"}
+      </Label>
       <Input id={name} name={name} type={type} required={required} />
     </div>
   );
@@ -123,10 +137,16 @@ export function TrialSheetProvider({ children }: { children: ReactNode }) {
       <Sheet open={isOpen} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto border-l-4 border-gold sm:max-w-lg">
           <SheetHeader className="px-0">
-            <SheetTitle className="font-display text-3xl font-extrabold uppercase text-navy">Trial match registration</SheetTitle>
-            <SheetDescription>Sign in or create a parent account before registering for a trial.</SheetDescription>
+            <SheetTitle className="font-display text-3xl font-extrabold uppercase text-navy">
+              Trial match registration
+            </SheetTitle>
+            <SheetDescription>
+              Sign in or create a parent account before registering for a trial.
+            </SheetDescription>
           </SheetHeader>
-          <div className="mt-4 px-1 pb-6"><TrialForm onDone={() => setOpen(false)} /></div>
+          <div className="mt-4 px-1 pb-6">
+            <TrialForm onDone={() => setOpen(false)} />
+          </div>
         </SheetContent>
       </Sheet>
     </Ctx.Provider>

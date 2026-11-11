@@ -14,95 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
-      notification_reads: {
+      about_section_media: {
         Row: {
-          notification_id: string
-          read_at: string
-          user_id: string
-        }
-        Insert: {
-          notification_id: string
-          read_at?: string
-          user_id: string
-        }
-        Update: {
-          notification_id?: string
-          read_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      notifications: {
-        Row: {
-          audience: string
-          body: string
           created_at: string
-          created_by: string | null
           id: string
-          title: string
-          url: string
-          user_id: string | null
+          image_alt: string | null
+          is_active: boolean
+          section_id: string
+          sort: number
+          storage_path: string
         }
         Insert: {
-          audience: string
-          body: string
           created_at?: string
-          created_by?: string | null
           id?: string
-          title: string
-          url?: string
-          user_id?: string | null
+          image_alt?: string | null
+          is_active?: boolean
+          section_id: string
+          sort?: number
+          storage_path: string
         }
         Update: {
-          audience?: string
-          body?: string
           created_at?: string
-          created_by?: string | null
           id?: string
-          title?: string
-          url?: string
-          user_id?: string | null
+          image_alt?: string | null
+          is_active?: boolean
+          section_id?: string
+          sort?: number
+          storage_path?: string
         }
-        Relationships: []
-      }
-      push_subscriptions: {
-        Row: {
-          audience: string
-          auth: string
-          created_at: string
-          disabled_at: string | null
-          endpoint: string
-          id: string
-          p256dh: string
-          updated_at: string
-          user_agent: string | null
-          user_id: string | null
-        }
-        Insert: {
-          audience?: string
-          auth: string
-          created_at?: string
-          disabled_at?: string | null
-          endpoint: string
-          id?: string
-          p256dh: string
-          updated_at?: string
-          user_agent?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          audience?: string
-          auth?: string
-          created_at?: string
-          disabled_at?: string | null
-          endpoint?: string
-          id?: string
-          p256dh?: string
-          updated_at?: string
-          user_agent?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "about_section_media_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "about_sections"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       about_sections: {
         Row: {
@@ -113,12 +61,15 @@ export type Database = {
           card_titles: Json
           created_at: string
           eyebrow: string | null
+          hero_autoplay: boolean
+          hero_media_kind: string
+          hero_media_mode: string
+          hero_media_paths: Json
+          hero_video_path: string | null
+          hero_video_poster_path: string | null
           id: string
           image_alt: string | null
           image_path: string | null
-          hero_autoplay: boolean
-          hero_media_kind: string
-          hero_video_path: string | null
           is_active: boolean
           layout: string
           section_key: string
@@ -135,12 +86,15 @@ export type Database = {
           card_titles?: Json
           created_at?: string
           eyebrow?: string | null
+          hero_autoplay?: boolean
+          hero_media_kind?: string
+          hero_media_mode?: string
+          hero_media_paths?: Json
+          hero_video_path?: string | null
+          hero_video_poster_path?: string | null
           id?: string
           image_alt?: string | null
           image_path?: string | null
-          hero_autoplay?: boolean
-          hero_media_kind?: string
-          hero_video_path?: string | null
           is_active?: boolean
           layout?: string
           section_key: string
@@ -157,12 +111,15 @@ export type Database = {
           card_titles?: Json
           created_at?: string
           eyebrow?: string | null
+          hero_autoplay?: boolean
+          hero_media_kind?: string
+          hero_media_mode?: string
+          hero_media_paths?: Json
+          hero_video_path?: string | null
+          hero_video_poster_path?: string | null
           id?: string
           image_alt?: string | null
           image_path?: string | null
-          hero_autoplay?: boolean
-          hero_media_kind?: string
-          hero_video_path?: string | null
           is_active?: boolean
           layout?: string
           section_key?: string
@@ -172,6 +129,63 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      academy_children: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          current_class: string | null
+          current_school: string | null
+          date_of_birth: string | null
+          full_name: string
+          id: string
+          parent_user_id: string
+          programme: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          current_class?: string | null
+          current_school?: string | null
+          date_of_birth?: string | null
+          full_name: string
+          id?: string
+          parent_user_id: string
+          programme: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          current_class?: string | null
+          current_school?: string | null
+          date_of_birth?: string | null
+          full_name?: string
+          id?: string
+          parent_user_id?: string
+          programme?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_children_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: true
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "academy_children_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: true
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       application_documents: {
         Row: {
@@ -280,15 +294,15 @@ export type Database = {
       }
       applications: {
         Row: {
+          academic_notes: string | null
           address: string | null
           admin_notes: string | null
-          application_type: string
-          academic_notes: string | null
           ai_assessed_at: string | null
           ai_assessment: Json | null
+          application_type: string
+          child_id: string | null
           consent: boolean
           created_at: string
-          child_id: string | null
           current_class: string | null
           current_school: string | null
           date_of_birth: string | null
@@ -313,15 +327,15 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          academic_notes?: string | null
           address?: string | null
           admin_notes?: string | null
-          application_type?: string
-          academic_notes?: string | null
           ai_assessed_at?: string | null
           ai_assessment?: Json | null
+          application_type?: string
+          child_id?: string | null
           consent?: boolean
           created_at?: string
-          child_id?: string | null
           current_class?: string | null
           current_school?: string | null
           date_of_birth?: string | null
@@ -346,15 +360,19 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          academic_notes?: string | null
           address?: string | null
           admin_notes?: string | null
           ai_assessed_at?: string | null
           ai_assessment?: Json | null
+          application_type?: string
+          child_id?: string | null
           consent?: boolean
           created_at?: string
           current_class?: string | null
           current_school?: string | null
           date_of_birth?: string | null
+          desired_start_term?: string | null
           gender?: string | null
           guardian_email?: string | null
           guardian_name?: string
@@ -391,53 +409,11 @@ export type Database = {
           },
         ]
       }
-      academy_children: {
-        Row: {
-          application_id: string | null
-          created_at: string
-          current_class: string | null
-          current_school: string | null
-          date_of_birth: string | null
-          full_name: string
-          id: string
-          parent_user_id: string
-          programme: string
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          application_id?: string | null
-          created_at?: string
-          current_class?: string | null
-          current_school?: string | null
-          date_of_birth?: string | null
-          full_name: string
-          id?: string
-          parent_user_id: string
-          programme: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          application_id?: string | null
-          created_at?: string
-          current_class?: string | null
-          current_school?: string | null
-          date_of_birth?: string | null
-          full_name?: string
-          id?: string
-          parent_user_id?: string
-          programme?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       child_academic_records: {
         Row: {
           academic_year: string
-          class_level: string
           child_id: string
+          class_level: string
           created_at: string
           id: string
           report_document_id: string | null
@@ -447,8 +423,8 @@ export type Database = {
         }
         Insert: {
           academic_year: string
-          class_level: string
           child_id: string
+          class_level: string
           created_at?: string
           id?: string
           report_document_id?: string | null
@@ -458,8 +434,8 @@ export type Database = {
         }
         Update: {
           academic_year?: string
-          class_level?: string
           child_id?: string
+          class_level?: string
           created_at?: string
           id?: string
           report_document_id?: string | null
@@ -467,7 +443,22 @@ export type Database = {
           school_name?: string
           subjects?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "child_academic_records_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "academy_children"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "child_academic_records_report_document_id_fkey"
+            columns: ["report_document_id"]
+            isOneToOne: false
+            referencedRelation: "application_documents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contact_locations: {
         Row: {
@@ -595,36 +586,6 @@ export type Database = {
         }
         Relationships: []
       }
-      about_section_media: {
-        Row: {
-          created_at: string
-          id: string
-          image_alt: string | null
-          is_active: boolean
-          section_id: string
-          sort: number
-          storage_path: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          image_alt?: string | null
-          is_active?: boolean
-          section_id: string
-          sort?: number
-          storage_path: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          image_alt?: string | null
-          is_active?: boolean
-          section_id?: string
-          sort?: number
-          storage_path?: string
-        }
-        Relationships: []
-      }
       gallery_media: {
         Row: {
           caption: string | null
@@ -632,8 +593,8 @@ export type Database = {
           created_at: string
           external_url: string | null
           id: string
-          is_hero: boolean
           is_active: boolean
+          is_hero: boolean
           kind: string
           mime_type: string | null
           sort: number
@@ -646,8 +607,8 @@ export type Database = {
           created_at?: string
           external_url?: string | null
           id?: string
-          is_hero?: boolean
           is_active?: boolean
+          is_hero?: boolean
           kind: string
           mime_type?: string | null
           sort?: number
@@ -660,8 +621,8 @@ export type Database = {
           created_at?: string
           external_url?: string | null
           id?: string
-          is_hero?: boolean
           is_active?: boolean
+          is_hero?: boolean
           kind?: string
           mime_type?: string | null
           sort?: number
@@ -798,6 +759,65 @@ export type Database = {
           tags?: string[]
           title?: string
           view_count?: number
+        }
+        Relationships: []
+      }
+      notification_reads: {
+        Row: {
+          notification_id: string
+          read_at: string
+          user_id: string
+        }
+        Insert: {
+          notification_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          notification_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_reads_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          title: string
+          url: string
+          user_id: string | null
+        }
+        Insert: {
+          audience: string
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          title: string
+          url?: string
+          user_id?: string | null
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          title?: string
+          url?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1415,6 +1435,45 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          audience: string
+          auth: string
+          created_at: string
+          disabled_at: string | null
+          endpoint: string
+          id: string
+          p256dh: string
+          updated_at: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          audience?: string
+          auth: string
+          created_at?: string
+          disabled_at?: string | null
+          endpoint: string
+          id?: string
+          p256dh: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          audience?: string
+          auth?: string
+          created_at?: string
+          disabled_at?: string | null
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       site_settings: {
         Row: {
           contact_heading: string
@@ -1706,7 +1765,7 @@ export type Database = {
       admin_get_user_suspensions: {
         Args: { p_user_ids: string[] }
         Returns: {
-          reason: string | null
+          reason: string
           suspended_at: string
           suspended_by: string
           user_id: string
@@ -1733,7 +1792,7 @@ export type Database = {
       admin_set_user_suspension: {
         Args: {
           p_actor_id: string
-          p_reason?: string | null
+          p_reason?: string
           p_suspended: boolean
           p_target_id: string
         }
@@ -1763,13 +1822,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      increment_news_post_views: {
-        Args: { p_slug: string }
-        Returns: number
-      }
+      increment_news_post_views: { Args: { p_slug: string }; Returns: number }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
-      is_user_active: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      is_user_active: { Args: { _user_id: string }; Returns: boolean }
       replace_news_post_media: {
         Args: { p_media: Json; p_post_id: string }
         Returns: undefined

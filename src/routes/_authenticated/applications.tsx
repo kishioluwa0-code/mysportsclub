@@ -35,6 +35,7 @@ type FormState = {
   desired_start_term: string | null;
   academic_notes: string;
   academic_records: Array<{
+    id?: string;
     academic_year: string;
     school_name: string;
     class_level: string;
@@ -377,6 +378,7 @@ function ApplicationsPage() {
               </div>
             ) : (
               <ApplicationEditor
+                key={selected.data.id}
                 app={selected.data}
                 onSaved={afterSave}
                 onBack={() => setSelectedId(null)}
@@ -516,7 +518,7 @@ function ApplicationEditor({
                 />
                 {form.academic_records.map((record, index) => (
                   <div
-                    key={`${record.academic_year}-${index}`}
+                    key={record.id ?? `${record.academic_year}-${index}`}
                     className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:col-span-2 sm:grid-cols-2"
                   >
                     <Field

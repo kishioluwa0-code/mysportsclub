@@ -416,6 +416,7 @@ export const reviewApplicationCompleteness = createServerFn({ method: "POST" })
 
 /** Public: submit an application; returns id + reference so the family can upload documents next. */
 export const submitApplication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z
       .object({
@@ -432,8 +433,7 @@ export const submitApplication = createServerFn({ method: "POST" })
         guardian_name: z.string().trim().min(2).max(120),
         guardian_relationship: z.string().max(40).nullable(),
         guardian_phone: z.string().trim().min(7).max(30),
-        guardian_email: z.string().trim().toLowerCase().email().max(255).nullable(),
-        parent_user_id: z.string().uuid().nullable(),
+        guardian_email: z.string().trim().toLowerCase().email().max(255),
         address: z.string().max(300).nullable(),
         medical_notes: z.string().max(1000).nullable(),
         motivation: z.string().max(1500).nullable(),
@@ -455,32 +455,27 @@ export const submitApplication = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const authenticatedEmail = String(context.claims.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!authenticatedEmail || data.guardian_email !== authenticatedEmail)
+      throw httpError(403, "Guardian email must match the signed-in parent account");
     const { enforcePublicIntakeRateLimit } = await import("./public-intake-rate-limit.server");
     const identifier = data.guardian_email
       ? `email:${data.guardian_email}`
       : `phone:${data.guardian_phone.replace(/\D/g, "")}`;
     await enforcePublicIntakeRateLimit("application", identifier, 5, 3600);
     const db = await admin();
-    if (data.parent_user_id) {
-      const { data: parent, error: parentError } = await db.auth.admin.getUserById(
-        data.parent_user_id,
-      );
-      const accountEmail = parent.user?.email?.toLowerCase();
-      if (parentError || !accountEmail || accountEmail !== data.guardian_email?.toLowerCase()) {
-        throw new Error("Parent account email must match the guardian email");
-      }
-    }
-    const byAccount = data.parent_user_id
-      ? await db
-          .from("applications")
-          .select("id, reference_number, status, player_name")
-          .eq("parent_user_id", data.parent_user_id)
-          .in("status", [...ACTIVE_APPLICATION_STATUSES])
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : { data: null, error: null };
+    const byAccount = await db
+      .from("applications")
+      .select("id, reference_number, status, player_name")
+      .eq("parent_user_id", context.userId)
+      .in("status", [...ACTIVE_APPLICATION_STATUSES])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (byAccount.error) throw new Error("Could not verify existing applications");
     const byEmail =
       !byAccount.data && data.guardian_email
         ? await db
@@ -492,32 +487,41 @@ export const submitApplication = createServerFn({ method: "POST" })
             .limit(1)
             .maybeSingle()
         : { data: null, error: null };
+    if (byEmail.error) throw new Error("Could not verify existing applications");
     const existing = byAccount.data ?? byEmail.data;
     if (existing) {
       throw new Error(
         `You already have an application in progress for ${existing.player_name} (${existing.reference_number}). Open the Parent portal to continue tracking it.`,
       );
     }
-    const { data: prog } = await db
+    const { data: prog, error: programmeError } = await db
       .from("programmes")
       .select("name")
       .eq("name", data.programme)
       .eq("is_published", true)
       .maybeSingle();
+    if (programmeError) throw new Error("Could not verify the selected programme");
     if (!prog) throw new Error("Choose a valid programme");
     const { academic_records, ...applicationData } = data;
     const { data: row, error } = await db
       .from("applications")
-      .insert({ ...applicationData, status: "submitted" })
+      .insert({
+        ...applicationData,
+        parent_user_id: context.userId,
+        guardian_email: authenticatedEmail,
+        status: "submitted",
+      })
       .select("id, reference_number")
       .single();
     if (error || !row) throw new Error("Could not submit application");
-    if (data.parent_user_id) {
+
+    let linkedChildId: string | null = null;
+    try {
       const { data: child, error: childError } = await db
         .from("academy_children")
         .upsert(
           {
-            parent_user_id: data.parent_user_id,
+            parent_user_id: context.userId,
             application_id: row.id,
             full_name: data.player_name,
             date_of_birth: data.date_of_birth,
@@ -530,21 +534,58 @@ export const submitApplication = createServerFn({ method: "POST" })
         )
         .select("id")
         .single();
-      if (childError || !child)
-        throw new Error("Application saved, but the child record could not be linked");
+      if (childError || !child) throw new Error("Could not create the linked child record");
+      linkedChildId = child.id;
       const { error: linkError } = await db
         .from("applications")
         .update({ child_id: child.id })
         .eq("id", row.id);
-      if (linkError) throw new Error("Application saved, but the child record could not be linked");
+      if (linkError) throw new Error("Could not link the child record to the application");
       if (academic_records.length) {
         const { error: recordsError } = await db.from("child_academic_records").upsert(
           academic_records.map((record) => ({ ...record, child_id: child.id })),
           { onConflict: "child_id,academic_year" },
         );
-        if (recordsError)
-          throw new Error("Application saved, but academic records could not be linked");
+        if (recordsError) throw new Error("Could not save academic records");
       }
+    } catch (error) {
+      const { data: childForCleanup } = await db
+        .from("academy_children")
+        .select("id")
+        .eq("application_id", row.id)
+        .maybeSingle();
+      const childId = linkedChildId ?? childForCleanup?.id;
+      if (childId) {
+        const { error: recordsCleanupError } = await db
+          .from("child_academic_records")
+          .delete()
+          .eq("child_id", childId);
+        const { error: childCleanupError } = await db
+          .from("academy_children")
+          .delete()
+          .eq("id", childId)
+          .eq("parent_user_id", context.userId);
+        if (recordsCleanupError || childCleanupError) {
+          console.error("[Applications] Could not fully roll back child records", {
+            applicationId: row.id,
+            childId,
+            recordsCleanupError,
+            childCleanupError,
+          });
+        }
+      }
+      const { error: applicationCleanupError } = await db
+        .from("applications")
+        .delete()
+        .eq("id", row.id)
+        .eq("parent_user_id", context.userId);
+      if (applicationCleanupError) {
+        console.error("[Applications] Could not roll back a failed application submission", {
+          applicationId: row.id,
+          error: applicationCleanupError,
+        });
+      }
+      throw error;
     }
     void import("./push.server").then(({ notifyAdmins }) =>
       notifyAdmins({

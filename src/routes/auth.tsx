@@ -85,7 +85,7 @@ function AuthPage() {
       return;
     }
     setActiveSession(data.session);
-    if (data.user.user_metadata?.temporary_password === true) {
+    if (data.user.user_metadata?.["temporary_password"] === true) {
       setFirstLoginChoice(true);
       return;
     }

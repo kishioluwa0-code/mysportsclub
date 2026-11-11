@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user)
-      throw redirect({ to: "/auth", search: { redirect: location.pathname, mode: "sign-in" } });
+      throw redirect({ to: "/auth", search: { redirect: location.pathname } });
     const { data: isStaff, error: roleError } = await supabase.rpc("is_staff", {
       _user_id: data.user.id,
     });
@@ -63,7 +63,9 @@ function AuthenticatedLayout() {
   const { user, canManageUsers } = Route.useRouteContext();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const nav = ADMIN_NAV.filter(({ adminOnly }) => !adminOnly || canManageUsers);
+  const nav = ADMIN_NAV.filter(
+    (item) => !("adminOnly" in item) || !item.adminOnly || canManageUsers,
+  );
 
   useEffect(() => {
     setSidebarCollapsed(window.localStorage.getItem("buruj-admin-sidebar") === "collapsed");
@@ -75,7 +77,7 @@ function AuthenticatedLayout() {
 
   async function signOut() {
     await supabase.auth.signOut();
-    await navigate({ to: "/auth", search: { redirect: "/dashboard", mode: "sign-in" } });
+    await navigate({ to: "/auth", search: { redirect: "/dashboard" } });
   }
 
   function isActive(to: string) {
