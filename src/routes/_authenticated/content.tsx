@@ -46,7 +46,6 @@ const EMPTY: Draft = {
   title: "New article",
   excerpt: "",
   body: "",
-  view_count: 0,
   body_html: "<p>Start writing your article here…</p>",
   category: "Academy News",
   tags: [],
@@ -1192,8 +1191,9 @@ function FeedManager({ feeds, onRefresh }: { feeds: SocialFeed[]; onRefresh: () 
       const publicUrl = supabase.storage.from(r.bucket).getPublicUrl(r.path).data.publicUrl;
       setF((current) => {
         if (!current) return current;
-        const items = [...(current.items ?? [])];
-        items[index] = { ...items[index], thumbnail_url: publicUrl };
+        const items = (current.items ?? []).map((item, itemIndex) =>
+          itemIndex === index ? { ...item, thumbnail_url: publicUrl } : item,
+        );
         return { ...current, items };
       });
       toast.success("Social thumbnail uploaded");

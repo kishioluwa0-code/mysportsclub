@@ -10,6 +10,7 @@ import training from "@/assets/hero-training.jpg";
 import study from "@/assets/hero-study.jpg";
 import trials from "@/assets/hero-trials.jpg";
 import campus from "@/assets/hero-campus.jpg";
+import internationalAssignments from "@/assets/international-assignments.jpeg";
 
 export const Route = createFileRoute("/gallery")({
   head: () => ({
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/gallery")({
   component: Gallery,
 });
 
-const FALLBACK: LightboxItem[] = [
+const FALLBACK: (LightboxItem & { category?: string })[] = [
   {
     id: "legacy-training",
     media_url: training,
@@ -67,6 +68,15 @@ const FALLBACK: LightboxItem[] = [
     title: "The Ikorodu campus",
     caption: "Campus",
   },
+  {
+    id: "legacy-international-assignments",
+    media_url: internationalAssignments,
+    external_url: null,
+    kind: "image",
+    title: "International Assignments",
+    caption: "Buruj players at the FIFA U-15 World Cup & Festival.",
+    category: "Tournaments",
+  },
 ];
 
 function Gallery() {
@@ -78,7 +88,19 @@ function Gallery() {
   const [visibleCount, setVisibleCount] = useState(12);
   const [showTop, setShowTop] = useState(false);
 
-  const galleryItems = managed.filter((item) => !item.is_hero);
+  const managedGallery = managed.filter((item) => !item.is_hero);
+  const hasInternationalAssignments = managedGallery.some(
+    (item) => item.title.toLowerCase() === "international assignments",
+  );
+  const galleryItems = hasInternationalAssignments
+    ? managedGallery.map((item) =>
+        item.title.toLowerCase() === "international assignments"
+          ? { ...item, media_url: internationalAssignments }
+          : item,
+      )
+    : managedGallery.length
+      ? [...managedGallery, FALLBACK[FALLBACK.length - 1]!]
+      : FALLBACK;
   const media = (galleryItems.length ? galleryItems : FALLBACK) as LightboxItem[];
   const cats = useMemo(
     () => [

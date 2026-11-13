@@ -7,6 +7,7 @@ import teamAssetSrc from "@/assets/buruj-team.jpeg";
 import studentsAssetSrc from "@/assets/buruj-students.jpeg";
 import trials from "@/assets/hero-trials.jpg";
 import campus from "@/assets/hero-campus.jpg";
+import internationalAssignments from "@/assets/international-assignments.jpeg";
 
 const FALLBACK: SplashSlide[] = [
   {
@@ -46,7 +47,7 @@ const FALLBACK: SplashSlide[] = [
     subtitle:
       "Showcase opportunities that put Buruj players in front of European clubs and scouts.",
     image_path: null,
-    image_url: trials,
+    image_url: internationalAssignments,
     bg_color: "#0b1f3a",
     is_active: true,
     created_at: null,
