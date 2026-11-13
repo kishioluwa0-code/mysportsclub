@@ -527,22 +527,11 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 48) || data.purpose;
-    const { data: existing } = await (context.supabase as any)
-      .from("gallery_media")
-      .select("storage_path")
-      .like("storage_path", `${data.purpose}/${base}-buruj%`)
-      .limit(1000);
-    const used = new Set(
-      (existing ?? [])
-        .map(
-          (row: { storage_path?: string | null }) => row.storage_path?.match(/-buruj(\d+)\./)?.[1],
-        )
-        .filter(Boolean),
-    );
-    let sequence = 1;
-    while (used.has(String(sequence).padStart(2, "0"))) sequence += 1;
-    const number = String(sequence).padStart(2, "0");
-    const path = `${data.purpose}/${base}-buruj${number}${extension}`;
+    // Every CMS area shares the same bucket. A deterministic filename can
+    // collide with an object that is not represented in gallery_media, causing
+    // signed uploads to fail or replace an earlier asset. UUID keys make every
+    // upload independent and make retries safe.
+    const path = `${data.purpose}/${base}-${crypto.randomUUID()}${extension}`;
     const { data: signed, error } = await context.supabase.storage
       .from("site-media")
       .createSignedUploadUrl(path);

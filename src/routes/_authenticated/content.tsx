@@ -46,6 +46,7 @@ const EMPTY: Draft = {
   title: "New article",
   excerpt: "",
   body: "",
+  view_count: 0,
   body_html: "<p>Start writing your article here…</p>",
   category: "Academy News",
   tags: [],
@@ -970,6 +971,37 @@ function Tool({ label, onClick }: { label: string; onClick: () => void }) {
 function SlideManager({ slides, onRefresh }: { slides: SplashSlide[]; onRefresh: () => void }) {
   const [s, setS] = useState<Partial<SplashSlide> | null>(null);
   const [busy, setBusy] = useState(false);
+  async function uploadSlideMedia(file: File, kind: "image" | "video") {
+    if (!s) return;
+    setBusy(true);
+    try {
+      const r = await requestCmsUpload({
+        data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "splash" },
+      });
+      const { error } = await supabase.storage
+        .from(r.bucket)
+        .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+      if (error) throw error;
+      setS((current) =>
+        current
+          ? {
+              ...current,
+              media_kind: kind,
+              image_path: kind === "image" ? r.path : null,
+              image_url: kind === "image" ? URL.createObjectURL(file) : null,
+              video_path: kind === "video" ? r.path : null,
+              video_url: kind === "video" ? URL.createObjectURL(file) : null,
+              youtube_url: null,
+            }
+          : current,
+      );
+      toast.success(`${kind === "image" ? "Image" : "Video"} uploaded`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not upload slider media");
+    } finally {
+      setBusy(false);
+    }
+  }
   const save = async () => {
     if (!s) return;
     setBusy(true);
@@ -1082,6 +1114,38 @@ function SlideManager({ slides, onRefresh }: { slides: SplashSlide[]; onRefresh:
                 placeholder="https://youtube.com/watch?v=…"
               />
             </Field>
+            {(s.media_kind === "image" || s.media_kind === "video") && (
+              <Field label={`Slider ${s.media_kind}`}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button asChild type="button" variant="outline" disabled={busy}>
+                    <label className="cursor-pointer">
+                      <Upload />
+                      {s.image_path || s.video_path ? "Replace uploaded media" : "Upload media"}
+                      <input
+                        type="file"
+                        accept={s.media_kind === "video" ? "video/*" : "image/*"}
+                        className="hidden"
+                        disabled={busy}
+                        onChange={(e) => {
+                          const file = e.currentTarget.files?.[0];
+                          e.currentTarget.value = "";
+                          if (file) void uploadSlideMedia(file, s.media_kind as "image" | "video");
+                        }}
+                      />
+                    </label>
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {s.image_path || s.video_path ? "Uploaded and ready to save" : "No file selected"}
+                  </span>
+                </div>
+                {s.media_kind === "image" && s.image_url && (
+                  <img src={s.image_url} alt={s.alt_text || "Slider preview"} className="mt-3 h-32 w-full rounded object-cover" />
+                )}
+                {s.media_kind === "video" && s.video_url && (
+                  <video src={s.video_url} controls className="mt-3 h-32 w-full rounded object-contain bg-black" />
+                )}
+              </Field>
+            )}
             <Field label="Sort order">
               <Input
                 type="number"
@@ -1114,6 +1178,31 @@ function SlideManager({ slides, onRefresh }: { slides: SplashSlide[]; onRefresh:
 
 function FeedManager({ feeds, onRefresh }: { feeds: SocialFeed[]; onRefresh: () => void }) {
   const [f, setF] = useState<Partial<SocialFeed> | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function uploadThumbnail(index: number, file: File) {
+    setBusy(true);
+    try {
+      const r = await requestCmsUpload({
+        data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
+      });
+      const { error } = await supabase.storage
+        .from(r.bucket)
+        .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
+      if (error) throw error;
+      const publicUrl = supabase.storage.from(r.bucket).getPublicUrl(r.path).data.publicUrl;
+      setF((current) => {
+        if (!current) return current;
+        const items = [...(current.items ?? [])];
+        items[index] = { ...items[index], thumbnail_url: publicUrl };
+        return { ...current, items };
+      });
+      toast.success("Social thumbnail uploaded");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not upload social thumbnail");
+    } finally {
+      setBusy(false);
+    }
+  }
   const save = async () => {
     if (!f?.label || !f.source_url) return;
     try {
@@ -1280,7 +1369,7 @@ function FeedManager({ feeds, onRefresh }: { feeds: SocialFeed[]; onRefresh: () 
               {(f.items ?? []).map((item, index) => (
                 <div
                   key={`${item.id ?? "new"}-${index}`}
-                  className="grid gap-2 rounded-lg bg-muted/30 p-3 lg:grid-cols-[1fr_1.4fr_1fr_auto]"
+                  className="grid gap-2 rounded-lg bg-muted/30 p-3 lg:grid-cols-[1fr_1.4fr_1fr_1fr_auto]"
                 >
                   <Input
                     value={item.title}
@@ -1310,6 +1399,32 @@ function FeedManager({ feeds, onRefresh }: { feeds: SocialFeed[]; onRefresh: () 
                     placeholder="Optional thumbnail URL"
                   />
                   <div className="flex items-center gap-2">
+                    <Button asChild type="button" size="sm" variant="outline" disabled={busy}>
+                      <label className="cursor-pointer">
+                        <Upload />
+                        Upload thumbnail
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={busy}
+                          onChange={(e) => {
+                            const file = e.currentTarget.files?.[0];
+                            e.currentTarget.value = "";
+                            if (file) void uploadThumbnail(index, file);
+                          }}
+                        />
+                      </label>
+                    </Button>
+                    {item.thumbnail_url && (
+                      <img
+                        src={item.thumbnail_url}
+                        alt="Thumbnail preview"
+                        className="h-10 w-16 rounded object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
                     <label className="flex items-center gap-1 text-xs">
                       <input
                         type="checkbox"
@@ -1338,7 +1453,7 @@ function FeedManager({ feeds, onRefresh }: { feeds: SocialFeed[]; onRefresh: () 
             </div>
           </div>
           <div className="mt-4 flex gap-2">
-            <Button onClick={() => void save()}>
+            <Button disabled={busy} onClick={() => void save()}>
               <Save />
               Save feed
             </Button>
