@@ -532,7 +532,12 @@ export const requestCmsUpload = createServerFn({ method: "POST" })
     // signed uploads to fail or replace an earlier asset. UUID keys make every
     // upload independent and make retries safe.
     const path = `${data.purpose}/${base}-${crypto.randomUUID()}${extension}`;
-    const { data: signed, error } = await context.supabase.storage
+    // Generate the signed upload URL with the server-only admin client. The
+    // browser still performs the actual upload with the short-lived token, but
+    // URL creation must not depend on the caller's storage-object RLS session;
+    // this is especially important for new Supabase publishable-key projects.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
       .from("site-media")
       .createSignedUploadUrl(path);
     if (error || !signed) throw new Error("Could not prepare media upload");
