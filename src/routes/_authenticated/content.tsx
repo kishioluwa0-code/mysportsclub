@@ -30,6 +30,7 @@ import {
   type SocialFeed,
   type SocialFeedItem,
 } from "@/lib/content.functions";
+import { isLandscapeSocialImage } from "@/lib/social-image-dimensions";
 
 export const Route = createFileRoute("/_authenticated/content")({ component: ContentAdminPage });
 
@@ -435,6 +436,24 @@ function ArticleEditor({
     }));
   }
   async function upload(file: File, purpose: "news" | "social" | "splash", inline = false) {
+    if (purpose === "social") {
+      if (file.type !== "image/jpeg" && file.type !== "image/png") {
+        toast.error("Social share artwork must be a JPEG or PNG image");
+        return;
+      }
+      try {
+        const image = await createImageBitmap(file);
+        const suitable = isLandscapeSocialImage(image.width, image.height);
+        image.close();
+        if (!suitable) {
+          toast.error("Use a landscape share image (recommended 1200 × 630 px)");
+          return;
+        }
+      } catch {
+        toast.error("Could not read this image; please choose a JPG, PNG, or WebP file");
+        return;
+      }
+    }
     setBusy(true);
     try {
       const r = await requestCmsUpload({
@@ -454,6 +473,8 @@ function ArticleEditor({
             : `<img alt="" data-storage-path="${r.path}" src="${preview}" />`,
         );
         syncHtml();
+      } else if (purpose === "social") {
+        setP((x) => ({ ...x, social_image_path: r.path, social_image_url: preview }));
       } else setP((x) => ({ ...x, cover_path: r.path, cover_preview: preview }));
       toast.success("Media uploaded to local site storage");
     } catch (e) {
@@ -924,6 +945,57 @@ function ArticleEditor({
             />
           </Field>
         </div>
+        <div className="mt-5 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-semibold">Social share image</h4>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                Optional artwork for Open Graph and Twitter cards. Use a landscape image at least
+                600 × 315 px (1200 × 630 px recommended); portrait and square covers are rejected.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
+                <Upload className="h-4 w-4" />
+                {p.social_image_path ? "Replace share image" : "Upload share image"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  className="hidden"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    if (file) void upload(file, "social");
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+              {p.social_image_path && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    setP((x) => ({ ...x, social_image_path: null, social_image_url: null }))
+                  }
+                >
+                  <X className="h-4 w-4" />
+                  Remove
+                </Button>
+              )}
+            </div>
+          </div>
+          {p.social_image_url && (
+            <div className="mt-4 max-w-xl overflow-hidden rounded-lg border bg-muted/30">
+              <img
+                src={p.social_image_url}
+                alt="Social share image preview"
+                className="aspect-[1200/630] w-full object-cover"
+              />
+            </div>
+          )}
+        </div>
       </div>
       <div className="mt-5 flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
@@ -1134,14 +1206,24 @@ function SlideManager({ slides, onRefresh }: { slides: SplashSlide[]; onRefresh:
                     </label>
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    {s.image_path || s.video_path ? "Uploaded and ready to save" : "No file selected"}
+                    {s.image_path || s.video_path
+                      ? "Uploaded and ready to save"
+                      : "No file selected"}
                   </span>
                 </div>
                 {s.media_kind === "image" && s.image_url && (
-                  <img src={s.image_url} alt={s.alt_text || "Slider preview"} className="mt-3 h-32 w-full rounded object-cover" />
+                  <img
+                    src={s.image_url}
+                    alt={s.alt_text || "Slider preview"}
+                    className="mt-3 h-32 w-full rounded object-cover"
+                  />
                 )}
                 {s.media_kind === "video" && s.video_url && (
-                  <video src={s.video_url} controls className="mt-3 h-32 w-full rounded object-contain bg-black" />
+                  <video
+                    src={s.video_url}
+                    controls
+                    className="mt-3 h-32 w-full rounded object-contain bg-black"
+                  />
                 )}
               </Field>
             )}
