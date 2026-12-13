@@ -1,9 +1,14 @@
 ---
 deployment:
   tasks:
-    # cPanel runs deployment tasks from the checked-out repository root.
-    - export APPROOT="$(pwd)"
-    - /bin/mkdir -p "$APPROOT/tmp"
-    - npm install --no-package-lock
-    - npm run build:node
-    - /bin/touch "$APPROOT/tmp/restart.txt"
+    # Deploy from cPanel's managed checkout to the active production app root.
+    # The app's ignored .env.production.local remains in place.
+    - test "$(git branch --show-current)" = main
+    - test -z "$(git -C /home/buruxvdg/repositories/mysportsclub-github status --porcelain --untracked-files=no)"
+    - git -C /home/buruxvdg/repositories/mysportsclub-github fetch --no-tags "$(git rev-parse --show-toplevel)" refs/heads/main:refs/remotes/cpanel/main
+    - git -C /home/buruxvdg/repositories/mysportsclub-github reset --hard refs/remotes/cpanel/main
+    - test -f /home/buruxvdg/repositories/mysportsclub-github/.env.production.local
+    - /bin/mkdir -p /home/buruxvdg/repositories/mysportsclub-github/tmp
+    - cd /home/buruxvdg/repositories/mysportsclub-github && npm install --no-package-lock
+    - cd /home/buruxvdg/repositories/mysportsclub-github && npm run build:node
+    - /bin/touch /home/buruxvdg/repositories/mysportsclub-github/tmp/restart.txt
