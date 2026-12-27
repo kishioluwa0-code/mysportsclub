@@ -60,8 +60,10 @@ export function MediaLibrary({
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [newCategory, setNewCategory] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("Academy");
   const [heroCopy, setHeroCopy] = useState<GalleryHeroSettings>({
     eyebrow: "Media",
     title: "Matchday & Campus Gallery",
@@ -106,7 +108,7 @@ export function MediaLibrary({
     if (!selected.length) return;
     setBusy(true);
     try {
-      const selectedCategory = drafts[0]?.category ?? categoriesWithFallback[0]?.name ?? "Academy";
+      const category = drafts[0]?.category ?? selectedCategory;
       for (const file of selected) {
         const r = await requestCmsUpload({
           data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
@@ -116,8 +118,12 @@ export function MediaLibrary({
           .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
         if (error) throw error;
         const uploaded: Draft = {
-          ...blank(selectedCategory),
-          title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+          ...blank(category),
+          title:
+            file.name
+              .replace(/\.[^.]+$/, "")
+              .replace(/[-_]+/g, " ")
+              .trim() || "Untitled media",
           kind: file.type.startsWith("video/") ? "video" : "image",
           storage_path: r.path,
           mime_type: file.type,
@@ -140,15 +146,26 @@ export function MediaLibrary({
 
   async function createCategory() {
     const name = newCategory.trim();
-    if (!name) return;
+    if (!name || categoryBusy) return;
+    setCategoryBusy(true);
     try {
       await saveCategory({ data: { name, description: null } });
       setNewCategory("");
+      setSelectedCategory(name);
       setDrafts((current) => current.map((draft) => ({ ...draft, category: name })));
       onRefresh();
       toast.success("Category created and selected");
     } catch (error) {
+      if (error instanceof Error && error.message.toLowerCase().includes("already exists")) {
+        setNewCategory("");
+        setSelectedCategory(name);
+        setDrafts((current) => current.map((draft) => ({ ...draft, category: name })));
+        toast.info("That category already exists; it is selected for these media items");
+        return;
+      }
       toast.error(error instanceof Error ? error.message : "Could not create category");
+    } finally {
+      setCategoryBusy(false);
     }
   }
 
@@ -160,7 +177,7 @@ export function MediaLibrary({
         await saveGalleryMedia({
           data: {
             id: draft.id,
-            title: draft.title.trim() || "Untitled media",
+            title: draft.title.trim().length >= 2 ? draft.title.trim() : "Untitled media",
             caption: draft.caption || null,
             category: draft.category,
             kind: draft.kind,
@@ -271,7 +288,11 @@ export function MediaLibrary({
             hero media is managed separately and never replaces category gallery items.
           </p>
         </div>
-        <Button onClick={() => setDrafts((current) => (current.length ? current : [blank()]))}>
+        <Button
+          onClick={() =>
+            setDrafts((current) => (current.length ? current : [blank(selectedCategory)]))
+          }
+        >
           <Plus /> Add new gallery items
         </Button>
       </div>
@@ -374,6 +395,52 @@ export function MediaLibrary({
         </div>
       </div>
 
+      <div className="rounded-xl border bg-card p-5">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <div>
+            <h3 className="font-semibold">Gallery categories</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Choose the default category for your next upload, or create a category at any time.
+            </p>
+          </div>
+          <Field label="Default category for new items">
+            <select
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              value={selectedCategory}
+              onChange={(event) => {
+                setSelectedCategory(event.target.value);
+                setDrafts((current) =>
+                  current.map((draft) => ({ ...draft, category: event.target.value })),
+                );
+              }}
+            >
+              {categoriesWithFallback.map((category) => (
+                <option key={category.name} value={category.name}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="flex items-end gap-2">
+            <Field label="Create a category">
+              <Input
+                value={newCategory}
+                onChange={(event) => setNewCategory(event.target.value)}
+                placeholder="e.g. Tournaments"
+              />
+            </Field>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={categoryBusy || !newCategory.trim()}
+              onClick={() => void createCategory()}
+            >
+              <Plus /> {categoryBusy ? "Creating…" : "Create"}
+            </Button>
+          </div>
+        </div>
+      </div>
+
       {drafts.length > 0 && (
         <div className="rounded-xl border bg-card p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -400,12 +467,13 @@ export function MediaLibrary({
                 <Label>Category for new items</Label>
                 <select
                   className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-                  value={drafts[0]?.category ?? categoriesWithFallback[0]?.name}
-                  onChange={(event) =>
+                  value={drafts[0]?.category ?? selectedCategory}
+                  onChange={(event) => {
+                    setSelectedCategory(event.target.value);
                     setDrafts((current) =>
                       current.map((draft) => ({ ...draft, category: event.target.value })),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {categoriesWithFallback.map((category) => (
                     <option key={category.name} value={category.name}>
@@ -439,31 +507,13 @@ export function MediaLibrary({
                 onClick={() =>
                   setDrafts((current) => [
                     ...current,
-                    blank(current[0]?.category ?? categoriesWithFallback[0]?.name),
+                    blank(current[0]?.category ?? selectedCategory),
                   ])
                 }
               >
                 <Plus /> Add YouTube item
               </Button>
             </div>
-            <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
-              <div className="min-w-[220px] flex-1">
-                <Label>Create a new category</Label>
-                <Input
-                  className="mt-1"
-                  value={newCategory}
-                  onChange={(event) => setNewCategory(event.target.value)}
-                  placeholder="e.g. Tournaments"
-                />
-              </div>
-              <Button type="button" variant="secondary" onClick={() => void createCategory()}>
-                <Plus /> Create and select category
-              </Button>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Choose an existing category to append to it, or create a new category before adding
-              files. New files are added as new gallery cards.
-            </p>
           </div>
           <div className="space-y-4">
             {drafts.map((draft, index) => (
