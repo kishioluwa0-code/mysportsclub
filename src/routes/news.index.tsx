@@ -54,11 +54,15 @@ function Meta({ n, light }: { n: NewsItem; light?: boolean }) {
     <p
       className={cn(
         "text-xs font-bold uppercase tracking-wider",
-        light ? "text-gold" : "text-primary",
+        light ? "text-primary sm:text-gold" : "text-primary",
       )}
     >
       {n.category}
-      <span className={light ? "text-navy-foreground/70" : "text-muted-foreground"}>
+      <span
+        className={
+          light ? "text-muted-foreground sm:text-navy-foreground/70" : "text-muted-foreground"
+        }
+      >
         {" "}
         · {fmtNewsDate(n.published_at)} · {readingMinutes(n.body, n.body_html)} min read ·{" "}
         {new Intl.NumberFormat("en-US").format(n.view_count)} views
@@ -153,23 +157,25 @@ function NewsPage() {
                 <Link
                   to="/news/$slug"
                   params={{ slug: lead.slug }}
-                  className="group relative block aspect-[4/3] overflow-hidden rounded-lg bg-muted sm:aspect-[16/10]"
+                  className="group relative flex flex-col overflow-hidden rounded-lg border bg-card sm:block sm:aspect-[16/10]"
                 >
-                  <NewsCover
-                    src={lead.cover_url}
-                    title={lead.title}
-                    fit="cover"
-                    position={lead.cover_position}
-                    className="transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-3 text-navy-foreground sm:p-8">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted sm:absolute sm:inset-0 sm:aspect-auto">
+                    <NewsCover
+                      src={lead.cover_url}
+                      title={lead.title}
+                      fit="cover"
+                      position={lead.cover_position}
+                      className="transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="absolute inset-0 hidden bg-gradient-to-t from-navy via-navy/30 to-transparent sm:block" />
+                  <div className="p-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-8">
                     <Meta n={lead} light />
-                    <h2 className="mt-1 line-clamp-3 text-xl font-extrabold uppercase leading-tight sm:mt-2 sm:text-5xl">
+                    <h2 className="mt-1 line-clamp-3 text-2xl font-extrabold uppercase leading-tight text-navy sm:mt-2 sm:text-5xl sm:text-navy-foreground">
                       {lead.title}
                     </h2>
                     {lead.excerpt && (
-                      <p className="mt-2 line-clamp-2 max-w-2xl text-sm text-navy-foreground/85 sm:mt-3 sm:text-base">
+                      <p className="mt-2 line-clamp-2 max-w-2xl text-sm text-muted-foreground sm:mt-3 sm:text-base sm:text-navy-foreground/85">
                         {lead.excerpt}
                       </p>
                     )}
