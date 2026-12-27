@@ -9,6 +9,6 @@ deployment:
     - git -C /home/buruxvdg/repositories/mysportsclub-github reset --hard refs/remotes/cpanel/main
     - test -f /home/buruxvdg/repositories/mysportsclub-github/.env.production.local
     - /bin/mkdir -p /home/buruxvdg/repositories/mysportsclub-github/tmp
-    - cd /home/buruxvdg/repositories/mysportsclub-github && npm install --no-package-lock
-    - cd /home/buruxvdg/repositories/mysportsclub-github && npm run build:node
+    - cd /home/buruxvdg/repositories/mysportsclub-github && . /home/buruxvdg/nodevenv/repositories/mysportsclub-github/22/bin/activate && npm install --no-package-lock
+    - cd /home/buruxvdg/repositories/mysportsclub-github && . /home/buruxvdg/nodevenv/repositories/mysportsclub-github/22/bin/activate && npm run build:node
     - /bin/touch /home/buruxvdg/repositories/mysportsclub-github/tmp/restart.txt
