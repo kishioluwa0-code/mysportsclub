@@ -280,7 +280,7 @@ function Article() {
               </p>
             )}
             <div className="mt-5 flex flex-col gap-3 border-y py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 By <b className="text-foreground">{a.author || "Buruj Media Team"}</b> ·{" "}
                 <time dateTime={a.published_at ?? undefined}>{fmtNewsDate(a.published_at)}</time>
                 <span className="ml-2 inline-flex items-center gap-1">
@@ -305,17 +305,17 @@ function Article() {
           </header>
 
           {a.cover_url && (
-            <figure className="mt-6">
+            <figure className="mt-5 sm:mt-6">
               <button
                 type="button"
-                className="block w-full overflow-hidden rounded-lg bg-muted text-left"
+                className="block aspect-[4/3] w-full overflow-hidden rounded-lg bg-muted text-left sm:aspect-video lg:aspect-[16/10]"
                 onClick={() => openMedia(storyMedia[0]!)}
                 aria-label="Open cover image"
               >
                 <img
                   src={a.cover_url}
                   alt={a.title}
-                  className="max-h-[640px] w-full object-contain"
+                  className="h-full w-full"
                   style={{ objectFit: a.cover_fit, objectPosition: a.cover_position }}
                 />
               </button>
@@ -327,7 +327,7 @@ function Article() {
 
           {a.gallery.length > 0 && (
             <section className="mt-6" aria-label="Story gallery">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {a.gallery.map((item) => {
                   const lightboxItem = storyMedia.find((media) => media.id === item.id)!;
                   return (
@@ -340,7 +340,7 @@ function Article() {
             </section>
           )}
 
-          <div className="prose prose-lg mt-8 max-w-none text-foreground prose-headings:font-display prose-headings:uppercase prose-headings:text-navy prose-a:text-primary prose-img:rounded-lg prose-video:rounded-lg">
+          <div className="news-article-body prose prose-base mt-7 max-w-none break-words text-foreground prose-headings:font-display prose-headings:uppercase prose-headings:text-navy prose-a:text-primary prose-img:rounded-lg prose-video:rounded-lg sm:prose-lg sm:mt-8">
             {a.body_html ? (
               <div dangerouslySetInnerHTML={{ __html: a.body_html }} />
             ) : (

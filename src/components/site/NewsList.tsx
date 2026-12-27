@@ -7,17 +7,22 @@ export function NewsCover({
   src,
   title,
   className = "",
+  fit = "cover",
+  position = "center",
 }: {
   src: string | null;
   title: string;
   className?: string;
+  fit?: "contain" | "cover";
+  position?: string;
 }) {
   return src ? (
     <img
       src={src}
       alt={title}
       loading="lazy"
-      className={`h-full w-full bg-muted object-contain ${className}`}
+      className={`h-full w-full bg-muted ${className}`}
+      style={{ objectFit: fit, objectPosition: position }}
     />
   ) : (
     <div
@@ -39,10 +44,12 @@ export function NewsList({ news }: { news: NewsItem[] }) {
             params={{ slug: n.slug }}
             className="group block h-full overflow-hidden rounded-xl border bg-card"
           >
-            <div className="aspect-video overflow-hidden">
+            <div className="aspect-video overflow-hidden bg-muted">
               <NewsCover
                 src={n.cover_url}
                 title={n.title}
+                fit="cover"
+                position={n.cover_position}
                 className="transition-transform duration-500 group-hover:scale-105"
               />
             </div>

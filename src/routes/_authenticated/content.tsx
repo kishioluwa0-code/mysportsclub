@@ -153,8 +153,8 @@ function ContentAdminPage() {
             tags={q.data?.tags ?? []}
             onRefresh={refresh}
           />
-          <div className="mt-6 grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
-            <aside className="space-y-3">
+          <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+            <aside className="max-h-64 space-y-3 overflow-y-auto rounded-xl border p-2 xl:sticky xl:top-24 xl:max-h-[calc(100vh-8rem)] xl:self-start xl:border-0 xl:p-0">
               {posts.map((post) => (
                 <button
                   key={post.id}
@@ -436,6 +436,12 @@ function ArticleEditor({
     }));
   }
   async function upload(file: File, purpose: "news" | "social" | "splash", inline = false) {
+    if (purpose === "news" && !inline && !file.type.startsWith("image/")) {
+      toast.error(
+        "Use the story gallery or the editor toolbar to add videos; covers must be images.",
+      );
+      return;
+    }
     if (purpose === "social") {
       if (file.type !== "image/jpeg" && file.type !== "image/png") {
         toast.error("Social share artwork must be a JPEG or PNG image");
@@ -735,7 +741,7 @@ function ArticleEditor({
         />{" "}
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Field label="Cover image or video (local file only)">
+        <Field label="Cover image (local file only)">
           <div className="flex items-center gap-3">
             <Button asChild variant="outline" disabled={busy}>
               <label className="cursor-pointer">
@@ -743,7 +749,7 @@ function ArticleEditor({
                 {p.cover_path ? "Replace local media" : "Upload local media"}
                 <input
                   type="file"
-                  accept="image/*,video/*"
+                  accept="image/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -758,11 +764,11 @@ function ArticleEditor({
             )}
           </div>
           {p.cover_preview && (
-            <div className="mt-3 overflow-hidden rounded-lg bg-muted">
+            <div className="mt-3 max-h-64 overflow-hidden rounded-lg bg-muted sm:max-h-96">
               <img
                 src={p.cover_preview}
                 alt="Cover preview"
-                className="h-44 w-full"
+                className="max-h-64 w-full sm:max-h-96"
                 style={{ objectFit: p.cover_fit, objectPosition: p.cover_position }}
               />
             </div>
@@ -853,8 +859,11 @@ function ArticleEditor({
         {p.gallery.length > 0 ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {p.gallery.map((item) => (
-              <div key={item.id} className="flex gap-3 rounded-lg border bg-muted/20 p-2">
-                <div className="h-20 w-28 shrink-0 overflow-hidden rounded bg-navy">
+              <div
+                key={item.id}
+                className="flex min-w-0 flex-col gap-3 rounded-lg border bg-muted/20 p-2 sm:flex-row"
+              >
+                <div className="aspect-video w-full shrink-0 overflow-hidden rounded bg-navy sm:h-20 sm:w-28 sm:aspect-auto">
                   {item.kind === "image" && item.media_url && (
                     <img
                       src={item.media_url}

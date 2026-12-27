@@ -148,26 +148,28 @@ function NewsPage() {
           <p className="py-16 text-center text-muted-foreground">News updates are coming soon.</p>
         ) : (
           <>
-            <section className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section className="mt-4 grid gap-6 sm:mt-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <div className="space-y-6">
                 <Link
                   to="/news/$slug"
                   params={{ slug: lead.slug }}
-                  className="group relative block aspect-[16/10] overflow-hidden rounded-lg"
+                  className="group relative block aspect-[4/3] overflow-hidden rounded-lg bg-muted sm:aspect-[16/10]"
                 >
                   <NewsCover
                     src={lead.cover_url}
                     title={lead.title}
+                    fit="cover"
+                    position={lead.cover_position}
                     className="transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/30 to-transparent" />
-                  <div className="absolute bottom-0 p-5 text-navy-foreground sm:p-8">
+                  <div className="absolute inset-x-0 bottom-0 p-3 text-navy-foreground sm:p-8">
                     <Meta n={lead} light />
-                    <h2 className="mt-2 text-2xl font-extrabold uppercase leading-tight sm:text-5xl">
+                    <h2 className="mt-1 line-clamp-3 text-xl font-extrabold uppercase leading-tight sm:mt-2 sm:text-5xl">
                       {lead.title}
                     </h2>
                     {lead.excerpt && (
-                      <p className="mt-3 line-clamp-2 max-w-2xl text-navy-foreground/85">
+                      <p className="mt-2 line-clamp-2 max-w-2xl text-sm text-navy-foreground/85 sm:mt-3 sm:text-base">
                         {lead.excerpt}
                       </p>
                     )}
@@ -181,6 +183,8 @@ function NewsPage() {
                           <NewsCover
                             src={n.cover_url}
                             title={n.title}
+                            fit="cover"
+                            position={n.cover_position}
                             className="transition-transform group-hover:scale-105"
                           />
                         </div>
@@ -249,6 +253,8 @@ function NewsPage() {
                         <NewsCover
                           src={n.cover_url}
                           title={n.title}
+                          fit="cover"
+                          position={n.cover_position}
                           className="transition-transform group-hover:scale-105"
                         />
                       </div>
