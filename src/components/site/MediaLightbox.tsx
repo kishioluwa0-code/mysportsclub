@@ -49,7 +49,7 @@ export function MediaLightbox({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[95vh] max-w-6xl border-0 bg-black/95 p-4 text-white sm:rounded-xl">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-2 overflow-hidden border-0 bg-black/95 p-2 text-white sm:max-h-[95vh] sm:w-[calc(100vw-2rem)] sm:max-w-6xl sm:gap-4 sm:p-4 sm:rounded-xl">
         <DialogTitle className="sr-only">{item?.title ?? "Media viewer"}</DialogTitle>
         <DialogDescription className="sr-only">
           Use the previous and next controls to browse media. Escape closes this viewer.
@@ -58,7 +58,7 @@ export function MediaLightbox({
           <>
             {onPrevious && (
               <button
-                className="absolute left-3 top-1/2 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20"
+                className="absolute left-1 top-1/2 z-10 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 sm:left-3 sm:p-3"
                 onClick={onPrevious}
                 aria-label="Previous media"
               >
@@ -67,19 +67,19 @@ export function MediaLightbox({
             )}
             {onNext && (
               <button
-                className="absolute right-3 top-1/2 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20"
+                className="absolute right-1 top-1/2 z-10 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 sm:right-3 sm:p-3"
                 onClick={onNext}
                 aria-label="Next media"
               >
                 <ChevronRight />
               </button>
             )}
-            <div className="max-h-[85vh] max-w-full overflow-auto pr-8">
+            <div className="max-h-[calc(100dvh-4rem)] min-w-0 max-w-full overflow-auto px-1 pb-1 sm:max-h-[85vh] sm:px-0 sm:pb-0">
               {item.kind === "image" && item.media_url && (
                 <img
                   src={item.media_url}
                   alt={item.title}
-                  className="mx-auto max-h-[75vh] max-w-full rounded-lg object-contain"
+                  className="mx-auto max-h-[calc(78dvh-3rem)] max-w-full rounded-lg object-contain sm:max-h-[75vh]"
                 />
               )}
               {item.kind === "video" && item.media_url && (
@@ -87,7 +87,8 @@ export function MediaLightbox({
                   src={item.media_url}
                   controls
                   autoPlay
-                  className="mx-auto max-h-[75vh] max-w-full rounded-lg"
+                  playsInline
+                  className="mx-auto max-h-[calc(78dvh-3rem)] max-w-full rounded-lg object-contain sm:max-h-[75vh]"
                 />
               )}
               {item.kind === "youtube" && embed && (
@@ -96,12 +97,18 @@ export function MediaLightbox({
                   title={item.title}
                   allow="autoplay; encrypted-media; picture-in-picture"
                   allowFullScreen
-                  className="aspect-video w-[min(85vw,1000px)] rounded-lg"
+                  className="aspect-video w-full max-w-[min(85vw,1000px)] rounded-lg sm:w-[min(85vw,1000px)]"
                 />
               )}
               <div className="mt-4 text-center">
-                <h2 className="font-display text-xl font-bold uppercase">{item.title}</h2>
-                {item.caption && <p className="mt-1 text-sm text-white/70">{item.caption}</p>}
+                <h2 className="break-words px-7 font-display text-base font-bold uppercase sm:px-0 sm:text-xl">
+                  {item.title}
+                </h2>
+                {item.caption && (
+                  <p className="mt-1 break-words px-7 text-xs text-white/70 sm:px-0 sm:text-sm">
+                    {item.caption}
+                  </p>
+                )}
               </div>
             </div>
           </>

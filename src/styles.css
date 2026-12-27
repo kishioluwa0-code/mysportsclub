@@ -154,6 +154,24 @@
 .about-page a, .about-page button { transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 250ms ease, transform 250ms ease; }
 
 .reveal.is-visible { opacity: 1; transform: none; }
+
+.news-article-body img,
+.news-article-body video,
+.news-article-body iframe {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 0.75rem;
+}
+.news-article-body img { height: auto; }
+.news-article-body video,
+.news-article-body iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--navy);
+}
+.news-article-body video { max-height: 75vh; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal,
