@@ -432,7 +432,7 @@ export function MediaLibrary({
             <Button
               type="button"
               variant="secondary"
-              disabled={categoryBusy || !newCategory.trim()}
+              disabled={categoryBusy || newCategory.trim().length < 2}
               onClick={() => void createCategory()}
             >
               <Plus /> {categoryBusy ? "Creating…" : "Create"}
