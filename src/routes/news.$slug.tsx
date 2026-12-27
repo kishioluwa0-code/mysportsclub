@@ -7,6 +7,7 @@ import { NewsCover } from "@/components/site/NewsList";
 import { AdSlot, ShareBar } from "@/components/site/NewsExtras";
 import { Button } from "@/components/ui/button";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
+import { StoryLinkPreviews } from "@/components/site/StoryLinkPreviews";
 import { socialImageMimeType, stablePublicSocialImageUrl } from "@/lib/social-image-url";
 import { recordNewsArticleView } from "@/lib/content.functions";
 import { readingMinutes } from "@/lib/news-reading";
@@ -387,6 +388,7 @@ function Article() {
               </>
             )}
           </div>
+          <StoryLinkPreviews html={a.body_html} onOpen={openMedia} />
 
           <div className="mt-10 rounded-lg border bg-secondary p-4 sm:p-5">
             <p className="font-display text-lg font-bold uppercase text-navy">Share this story</p>

@@ -1,12 +1,18 @@
 import { useEffect } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play } from "lucide-react";
 import type { GalleryMedia } from "@/lib/content.functions";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-export type LightboxItem = Pick<
-  GalleryMedia,
-  "id" | "title" | "caption" | "kind" | "media_url" | "external_url"
-> & { media_url: string | null; thumbnail_url?: string | null };
+export type LightboxItem = Omit<
+  Pick<GalleryMedia, "id" | "title" | "caption" | "kind" | "media_url" | "external_url">,
+  "kind"
+> & {
+  kind: GalleryMedia["kind"] | "embed";
+  media_url: string | null;
+  thumbnail_url?: string | null;
+  embed_url?: string | null;
+  embed_aspect?: "portrait" | "landscape";
+};
 
 function youtubeEmbed(url: string | null | undefined) {
   if (!url) return null;
@@ -100,6 +106,23 @@ export function MediaLightbox({
                   className="aspect-video w-full max-w-[min(85vw,1000px)] rounded-lg sm:w-[min(85vw,1000px)]"
                 />
               )}
+              {item.kind === "embed" && item.embed_url && (
+                <iframe
+                  src={item.embed_url}
+                  title={item.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+                  className={`mx-auto rounded-lg ${item.embed_aspect === "portrait" ? "aspect-[9/16] max-h-[calc(78dvh-3rem)] w-[min(85vw,28rem)]" : item.external_url?.includes("twitter.com") || item.external_url?.includes("x.com") ? "h-[min(78dvh,42rem)] w-[min(85vw,38rem)]" : "aspect-video w-full max-w-[min(85vw,1000px)] sm:w-[min(85vw,1000px)]"}`}
+                />
+              )}
+              {item.kind === "embed" && !item.embed_url && (
+                <div className="mx-auto grid min-h-48 max-w-2xl place-items-center rounded-lg bg-white/10 p-6 text-center">
+                  <p>This site does not provide an embeddable preview for this link.</p>
+                </div>
+              )}
               <div className="mt-4 text-center">
                 <h2 className="break-words px-7 font-display text-base font-bold uppercase sm:px-0 sm:text-xl">
                   {item.title}
@@ -108,6 +131,16 @@ export function MediaLightbox({
                   <p className="mt-1 break-words px-7 text-xs text-white/70 sm:px-0 sm:text-sm">
                     {item.caption}
                   </p>
+                )}
+                {item.external_url && (
+                  <a
+                    href={item.external_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-2 rounded-md bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20"
+                  >
+                    Open original link <ExternalLink className="h-4 w-4" />
+                  </a>
                 )}
               </div>
             </div>
