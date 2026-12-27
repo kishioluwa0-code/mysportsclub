@@ -122,12 +122,17 @@ export function MediaThumb({
   item,
   onClick,
   showOverlay = true,
+  fit = "cover",
 }: {
   item: LightboxItem;
   onClick: () => void;
   showOverlay?: boolean;
+  fit?: "contain" | "cover";
 }) {
   const embed = item.kind === "youtube" ? youtubeEmbed(item.external_url || item.media_url) : null;
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
+  const hoverClass =
+    fit === "cover" ? "transition-transform duration-700 group-hover:scale-105" : "";
   return (
     <button
       type="button"
@@ -140,7 +145,7 @@ export function MediaThumb({
           src={item.media_url}
           alt={item.title}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          className={`h-full w-full ${fitClass} ${hoverClass}`}
         />
       )}
       {item.kind === "video" && item.media_url && (
@@ -148,8 +153,13 @@ export function MediaThumb({
           src={item.media_url}
           muted
           preload="metadata"
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          className={`h-full w-full ${fitClass} ${hoverClass}`}
         />
+      )}
+      {item.kind === "video" && (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center">
+          <Play className="h-11 w-11 rounded-full bg-black/60 p-3 text-white" />
+        </span>
       )}
       {item.kind === "youtube" && embed && (
         <div className="relative h-full w-full bg-navy">

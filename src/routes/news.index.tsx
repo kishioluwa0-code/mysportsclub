@@ -157,9 +157,9 @@ function NewsPage() {
                 <Link
                   to="/news/$slug"
                   params={{ slug: lead.slug }}
-                  className="group relative flex flex-col overflow-hidden rounded-lg border bg-card sm:block sm:aspect-[16/10]"
+                  className="group flex flex-col overflow-hidden rounded-lg border bg-card"
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted sm:absolute sm:inset-0 sm:aspect-auto">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted sm:aspect-video">
                     <NewsCover
                       src={lead.cover_url}
                       title={lead.title}
@@ -168,14 +168,13 @@ function NewsPage() {
                       className="transition-transform duration-700 group-hover:scale-105"
                     />
                   </div>
-                  <div className="absolute inset-0 hidden bg-gradient-to-t from-navy via-navy/30 to-transparent sm:block" />
-                  <div className="p-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-8">
-                    <Meta n={lead} light />
-                    <h2 className="mt-1 line-clamp-3 text-2xl font-extrabold uppercase leading-tight text-navy sm:mt-2 sm:text-5xl sm:text-navy-foreground">
+                  <div className="p-4 sm:p-6">
+                    <Meta n={lead} />
+                    <h2 className="mt-1 line-clamp-3 text-2xl font-extrabold uppercase leading-tight text-navy sm:mt-2 sm:text-4xl">
                       {lead.title}
                     </h2>
                     {lead.excerpt && (
-                      <p className="mt-2 line-clamp-2 max-w-2xl text-sm text-muted-foreground sm:mt-3 sm:text-base sm:text-navy-foreground/85">
+                      <p className="mt-2 line-clamp-3 max-w-3xl text-sm text-muted-foreground sm:mt-3 sm:text-base">
                         {lead.excerpt}
                       </p>
                     )}

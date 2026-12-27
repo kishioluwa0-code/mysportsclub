@@ -331,9 +331,24 @@ function Article() {
                 {a.gallery.map((item) => {
                   const lightboxItem = storyMedia.find((media) => media.id === item.id)!;
                   return (
-                    <div key={item.id} className="aspect-video overflow-hidden rounded-lg">
-                      <MediaThumb item={lightboxItem} onClick={() => openMedia(lightboxItem)} />
-                    </div>
+                    <figure key={item.id} className="overflow-hidden rounded-lg border bg-card">
+                      <div className="aspect-video overflow-hidden bg-muted">
+                        <MediaThumb
+                          item={lightboxItem}
+                          onClick={() => openMedia(lightboxItem)}
+                          showOverlay={false}
+                          fit="contain"
+                        />
+                      </div>
+                      <figcaption className="px-3 py-2 text-sm text-muted-foreground">
+                        {item.caption ||
+                          (item.kind === "youtube"
+                            ? "YouTube video"
+                            : item.kind === "video"
+                              ? "Video"
+                              : "Photo")}
+                      </figcaption>
+                    </figure>
                   );
                 })}
               </div>
