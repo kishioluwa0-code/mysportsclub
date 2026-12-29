@@ -8,7 +8,7 @@ import { AdSlot, ShareBar } from "@/components/site/NewsExtras";
 import { Button } from "@/components/ui/button";
 import { MediaLightbox, MediaThumb, type LightboxItem } from "@/components/site/MediaLightbox";
 import { StoryLinkPreviews } from "@/components/site/StoryLinkPreviews";
-import { socialImageMimeType, stablePublicSocialImageUrl } from "@/lib/social-image-url";
+import { newsSocialPreviewImageUrl } from "@/lib/social-image-url";
 import { recordNewsArticleView } from "@/lib/content.functions";
 import { readingMinutes } from "@/lib/news-reading";
 import { fmtNewsDate } from "@/lib/news-date";
@@ -26,6 +26,19 @@ function articleCanonicalUrl(rawCanonical: string | null, slug: string): string 
   } catch {
     return null;
   }
+}
+
+function articleSocialPreviewUrl(
+  slug: string,
+  socialImage: string | null | undefined,
+  cover: string | null | undefined,
+): string | null {
+  return newsSocialPreviewImageUrl(
+    SITE_URL,
+    slug,
+    socialImage || cover,
+    import.meta.env["VITE_SUPABASE_URL"] as string | undefined,
+  );
 }
 
 export const Route = createFileRoute("/news/$slug")({
@@ -64,12 +77,8 @@ export const Route = createFileRoute("/news/$slug")({
       loaderData.metaDescription ||
       loaderData.excerpt ||
       "News from Buruj Sports Academy, Ikorodu, Lagos.";
-    const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
-    const img =
-      [loaderData.socialImage, loaderData.cover]
-        .map((value) => stablePublicSocialImageUrl(value, supabaseUrl))
-        .find((value): value is string => Boolean(value)) || null;
-    const imageType = socialImageMimeType(img);
+    const img = articleSocialPreviewUrl(params.slug, loaderData.socialImage, loaderData.cover);
+    const imageType = img ? "image/jpeg" : null;
     return {
       meta: [
         { title: t },
@@ -92,6 +101,8 @@ export const Route = createFileRoute("/news/$slug")({
           ? [
               { property: "og:image", content: img },
               { property: "og:image:secure_url", content: img },
+              { property: "og:image:width", content: "1200" },
+              { property: "og:image:height", content: "630" },
               ...(imageType ? [{ property: "og:image:type", content: imageType }] : []),
               { name: "twitter:image", content: img },
               { name: "twitter:image:alt", content: loaderData.title },
@@ -211,6 +222,7 @@ function Article() {
   }, [articleId, articleSlug]);
 
   if (!a) return null;
+  const shareImage = articleSocialPreviewUrl(a.slug, a.social_image_url, a.cover_url);
   const url = articleCanonicalUrl(a.canonical_url, a.slug) ?? `/news/${a.slug}`;
   const sameCat = all.filter((n) => n.id !== a.id && n.category === a.category);
   const related = [
@@ -296,12 +308,7 @@ function Article() {
                   {new Intl.NumberFormat("en-US").format(viewCount)} views
                 </span>
               </p>
-              <ShareBar
-                url={url}
-                title={a.title}
-                excerpt={a.excerpt}
-                image={a.social_image_url || a.cover_url}
-              />
+              <ShareBar url={url} title={a.title} excerpt={a.excerpt} image={shareImage} />
             </div>
           </header>
 
@@ -396,7 +403,7 @@ function Article() {
               url={url}
               title={a.title}
               excerpt={a.excerpt}
-              image={a.social_image_url || a.cover_url}
+              image={shareImage}
               className="mt-3"
             />
           </div>

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { socialImageMimeType, stablePublicSocialImageUrl } from "./social-image-url";
+import {
+  newsSocialPreviewImageUrl,
+  shareUrlWithPreviewVersion,
+  socialImageMimeType,
+  stablePublicSocialImageUrl,
+} from "./social-image-url";
 
 const SUPABASE_URL = "https://academy.supabase.co";
 
@@ -50,5 +55,45 @@ test("rejects invalid and unsupported image URLs", () => {
   assert.equal(
     stablePublicSocialImageUrl("ftp://academy.supabase.co/image.png", SUPABASE_URL),
     null,
+  );
+});
+
+test("builds a stable absolute URL for the generated landscape article thumbnail", () => {
+  const preview = newsSocialPreviewImageUrl(
+    "https://burujsportsacademy.com/",
+    "fifa-s-new-rule-players-to-receive-5-of-transfer-fees",
+    "https://academy.supabase.co/storage/v1/object/sign/site-media/news/story.png?token=secret",
+    SUPABASE_URL,
+  );
+  assert.match(
+    preview ?? "",
+    /^https:\/\/burujsportsacademy\.com\/og\/news\/fifa-s-new-rule-players-to-receive-5-of-transfer-fees\?v=/,
+  );
+  assert.equal(
+    newsSocialPreviewImageUrl("", "story", "https://example.com/a.png", SUPABASE_URL),
+    null,
+  );
+  assert.equal(
+    newsSocialPreviewImageUrl(
+      "https://site.test",
+      "bad/slug",
+      "https://example.com/a.png",
+      SUPABASE_URL,
+    ),
+    null,
+  );
+});
+
+test("adds an image-specific cache-buster to shared article links", () => {
+  assert.equal(
+    shareUrlWithPreviewVersion(
+      "https://burujsportsacademy.com/news/story",
+      "https://burujsportsacademy.com/og/news/story?v=abc123",
+    ),
+    "https://burujsportsacademy.com/news/story?share=abc123",
+  );
+  assert.equal(
+    shareUrlWithPreviewVersion("https://site.test/news/story", null),
+    "https://site.test/news/story",
   );
 });
