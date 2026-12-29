@@ -19,7 +19,7 @@ export default defineConfig({
       },
       server: { entry: "src/server.ts" },
     }),
-    nitro({ preset: process.env["NITRO_PRESET"] ?? "node-server" }),
+    nitro({ preset: process.env["NITRO_PRESET"] ?? "node-server", serverDir: "server" }),
     react(),
   ],
   resolve: {

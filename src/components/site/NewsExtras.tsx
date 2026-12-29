@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, Facebook, Link2, Linkedin, MessageCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { stablePublicSocialImageUrl } from "@/lib/social-image-url";
+import { shareUrlWithPreviewVersion, stablePublicSocialImageUrl } from "@/lib/social-image-url";
 import { SITE_URL } from "@/lib/site-url";
 
 const SUPABASE_URL = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
@@ -59,8 +59,9 @@ export function ShareBar({
   vertical?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const shareUrl = absoluteUrl(url);
+  const canonicalShareUrl = absoluteUrl(url);
   const imageUrl = image ? stablePublicSocialImageUrl(absoluteUrl(image), SUPABASE_URL) : null;
+  const shareUrl = shareUrlWithPreviewVersion(canonicalShareUrl, imageUrl);
   const u = encodeURIComponent(shareUrl);
   const t = encodeURIComponent(title);
   const description = excerpt?.trim() || "News from Buruj Sports Academy.";

@@ -961,6 +961,8 @@ function ArticleEditor({
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 Optional artwork for Open Graph and Twitter cards. Use a landscape image at least
                 600 × 315 px (1200 × 630 px recommended); portrait and square covers are rejected.
+                If left blank, the site automatically crops the story cover into a 1200 × 630 share
+                image.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
