@@ -85,6 +85,7 @@ export function MediaLibrary({
   ];
 
   function edit(item: GalleryMedia) {
+    setSelectedCategory(item.category);
     setDrafts([
       {
         id: item.id,
@@ -105,39 +106,85 @@ export function MediaLibrary({
 
   async function uploadFiles(files: FileList | File[]) {
     const selected = Array.from(files);
-    if (!selected.length) return;
-    setBusy(true);
-    try {
-      const category = drafts[0]?.category ?? selectedCategory;
-      for (const file of selected) {
-        const r = await requestCmsUpload({
-          data: { filename: file.name, mimeType: file.type, size: file.size, purpose: "social" },
-        });
-        const { error } = await supabase.storage
-          .from(r.bucket)
-          .uploadToSignedUrl(r.path, r.token, file, { contentType: file.type });
-        if (error) throw error;
-        const uploaded: Draft = {
-          ...blank(category),
-          title:
-            file.name
-              .replace(/\.[^.]+$/, "")
-              .replace(/[-_]+/g, " ")
-              .trim() || "Untitled media",
-          kind: file.type.startsWith("video/") ? "video" : "image",
-          storage_path: r.path,
-          mime_type: file.type,
-          preview: URL.createObjectURL(file),
-          sort: items.length,
-        };
-        setDrafts((current) => [...current, uploaded]);
-        setUploadingCount((current) => current - 1);
+    if (!selected.length || busy) return;
+
+    const valid = selected.filter((file) => {
+      const isImage = file.type.startsWith("image/");
+      const isVideo = file.type.startsWith("video/");
+      const limit = isVideo ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
+      if (!isImage && !isVideo) {
+        toast.error(`${file.name}: only image and video files are supported`);
+        return false;
       }
-      toast.success(
-        `${selected.length} local media file${selected.length === 1 ? "" : "s"} added to the preview`,
-      );
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not upload media");
+      if (file.size > limit) {
+        toast.error(`${file.name}: ${isVideo ? "Videos" : "Images"} must be under ${isVideo ? "100" : "20"} MB`);
+        return false;
+      }
+      return true;
+    });
+    if (!valid.length) return;
+
+    setBusy(true);
+    setUploadingCount(valid.length);
+    const category = selectedCategory;
+    let savedCount = 0;
+    const failures: string[] = [];
+    try {
+      for (const [index, file] of valid.entries()) {
+        try {
+          const upload = await requestCmsUpload({
+            data: {
+              filename: file.name,
+              mimeType: file.type,
+              size: file.size,
+              purpose: "social",
+            },
+          });
+          const { error } = await supabase.storage
+            .from(upload.bucket)
+            .uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+          if (error) throw error;
+
+          const title =
+            file.name
+              .replace(/\\.[^.]+$/, "")
+              .replace(/[-_]+/g, " ")
+              .trim() || "Untitled media";
+          await saveGalleryMedia({
+            data: {
+              title,
+              caption: null,
+              category,
+              kind: file.type.startsWith("video/") ? "video" : "image",
+              storage_path: upload.path,
+              external_url: null,
+              mime_type: file.type,
+              sort: items.length + index,
+              is_active: true,
+              is_hero: false,
+            },
+          });
+          savedCount += 1;
+        } catch (error) {
+          failures.push(
+            `${file.name}: ${error instanceof Error ? error.message : "upload failed"}`,
+          );
+        } finally {
+          setUploadingCount((count) => Math.max(0, count - 1));
+        }
+      }
+
+      if (savedCount > 0) {
+        onRefresh();
+        toast.success(
+          `${savedCount} media item${savedCount === 1 ? "" : "s"} uploaded and published in ${category}`,
+        );
+      }
+      if (failures.length) {
+        toast.error(
+          `${failures.length} file${failures.length === 1 ? "" : "s"} could not be added. ${failures.slice(0, 2).join("; ")}`,
+        );
+      }
     } finally {
       setUploadingCount(0);
       setBusy(false);
@@ -284,17 +331,37 @@ export function MediaLibrary({
         <div>
           <h2 className="text-xl font-bold">Media library</h2>
           <p className="text-sm text-muted-foreground">
-            Add multiple local images or videos at once. Existing category cards receive new items;
-            hero media is managed separately and never replaces category gallery items.
+            Upload multiple images or videos directly into a gallery category. Each file is saved
+            as its own published card; you can edit its title or caption afterwards.
           </p>
         </div>
-        <Button
-          onClick={() =>
-            setDrafts((current) => (current.length ? current : [blank(selectedCategory)]))
-          }
-        >
-          <Plus /> Add new gallery items
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild disabled={busy}>
+            <label className="cursor-pointer">
+              <Upload /> {busy ? `Uploading ${uploadingCount}…` : "Upload images / videos"}
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                disabled={busy}
+                className="hidden"
+                onChange={(event) => {
+                  const files = event.currentTarget.files;
+                  event.currentTarget.value = "";
+                  if (files) void uploadFiles(files);
+                }}
+              />
+            </label>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setDrafts((current) => (current.length ? current : [blank(selectedCategory)]))}
+          >
+            <Plus /> Add YouTube item
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-2xl border-2 border-primary/20 bg-primary/5 p-5">
@@ -446,15 +513,12 @@ export function MediaLibrary({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-semibold">
-                Add new gallery items (
-                {Math.max(0, drafts.filter((draft) => draft.storage_path).length)}
-                ready)
+                {drafts.some((draft) => draft.id) ? "Edit gallery item" : "Add YouTube item"}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Each selected file becomes a new card; nothing is overwritten.
-                {uploadingCount > 0
-                  ? ` Uploading ${uploadingCount} file${uploadingCount === 1 ? "" : "s"}…`
-                  : ""}
+                {drafts.some((draft) => draft.id)
+                  ? "Update the selected gallery card and save your changes."
+                  : "Add a YouTube highlight. Local files can be uploaded directly using the Upload images / videos button above."}
               </p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setDrafts([])}>
@@ -482,37 +546,6 @@ export function MediaLibrary({
                   ))}
                 </select>
               </div>
-              <Button asChild variant="outline" disabled={busy}>
-                <label className="cursor-pointer">
-                  <Upload /> Add multiple images/videos
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    multiple
-                    className="hidden"
-                    onChange={(event) => {
-                      const files = event.target.files;
-                      event.currentTarget.value = "";
-                      if (files) {
-                        setUploadingCount(files.length);
-                        void uploadFiles(files);
-                      }
-                    }}
-                  />
-                </label>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setDrafts((current) => [
-                    ...current,
-                    blank(current[0]?.category ?? selectedCategory),
-                  ])
-                }
-              >
-                <Plus /> Add YouTube item
-              </Button>
             </div>
           </div>
           <div className="space-y-4">
