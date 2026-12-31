@@ -147,7 +147,7 @@ export function MediaLibrary({
 
           const title =
             file.name
-              .replace(/\\.[^.]+$/, "")
+              .replace(/\.[^.]+$/, "")
               .replace(/[-_]+/g, " ")
               .trim() || "Untitled media";
           await saveGalleryMedia({
