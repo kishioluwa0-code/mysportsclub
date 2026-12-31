@@ -65,16 +65,43 @@ export const saveProgramme = createServerFn({ method: "POST" })
     await requireManager(context);
     const { id, ...fields } = data;
     const payload = { ...fields, updated_at: new Date().toISOString() };
-    const q = id
-      ? context.supabase.from("programmes").update(payload).eq("id", id)
-      : context.supabase.from("programmes").insert(payload);
-    const { error } = await q;
-    if (error)
-      throw new Error(
-        error.message.includes("duplicate")
-          ? "That web address is already used"
-          : "Could not save programme",
-      );
+    if (id) {
+      const { data: updated, error } = await context.supabase
+        .from("programmes")
+        .update(payload)
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
+
+      if (error) {
+        throw new Error(
+          error.code === "23505"
+            ? "That web address is already used"
+            : "Could not save programme",
+        );
+      }
+      if (!updated) {
+        throw new Error(
+          "Programme was not updated. It may no longer exist or your account may not have permission to edit it.",
+        );
+      }
+    } else {
+      const { data: created, error } = await context.supabase
+        .from("programmes")
+        .insert(payload)
+        .select("id")
+        .single();
+
+      if (error) {
+        throw new Error(
+          error.code === "23505"
+            ? "That web address is already used"
+            : "Could not save programme",
+        );
+      }
+      if (!created) throw new Error("Programme was not created");
+    }
+
     return { ok: true };
   });
 

@@ -57,6 +57,8 @@ function ProgrammeManager() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["admin-programmes"] });
     qc.invalidateQueries({ queryKey: ["programmes"] });
+    // Refresh every cached programme detail (["programme", slug]) as well.
+    qc.invalidateQueries({ queryKey: ["programme"] });
   };
 
   async function remove(p: Programme) {
